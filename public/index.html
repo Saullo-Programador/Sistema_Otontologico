@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sistema Odontológico</title>
+  <link rel="stylesheet" href="/css/theme.css" />
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <div id="gate" class="gate" hidden>
+    <form id="gate-form" class="gate-card" autocomplete="off">
+      <div class="gate-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 3c3 0 4 2 6 2s3-1 3 2c0 5-2 14-5 14-2 0-2-4-4-4s-2 4-4 4C5 21 3 12 3 7c0-3 1-2 3-2s3-2 6-2Z"/></svg>
+        </span>
+        <div>
+          <strong>Sistema Odontológico</strong>
+          <span id="gate-mode">Painel protegido por PIN</span>
+        </div>
+      </div>
+      <p id="gate-message" class="gate-message">Informe o PIN para abrir o painel.</p>
+      <label class="field">
+        <span id="pin-label">PIN</span>
+        <input id="pin-input" type="password" inputmode="numeric" pattern="\d*" maxlength="6" required />
+      </label>
+      <label class="field" id="pin-confirm-field" hidden>
+        <span>Confirme o PIN</span>
+        <input id="pin-confirm" type="password" inputmode="numeric" pattern="\d*" maxlength="6" />
+      </label>
+      <button type="submit" class="btn primary" id="gate-submit">Entrar</button>
+      <small class="gate-hint">PIN de 4 a 6 dígitos. Sem cadastro de usuários: o acesso é desta máquina.</small>
+    </form>
+  </div>
+
+  <div id="app" class="app" hidden>
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 3c3 0 4 2 6 2s3-1 3 2c0 5-2 14-5 14-2 0-2-4-4-4s-2 4-4 4C5 21 3 12 3 7c0-3 1-2 3-2s3-2 6-2Z"/></svg>
+        </span>
+        <div class="brand-text">
+          <strong id="brand-name">Clínica Odontológica</strong>
+          <span>Sistema local</span>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Menu principal">
+        <button class="nav-item" data-view="atendimento">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.7 8.7 0 0 1-3.9-.9L3 21l1.9-5.1A8.4 8.4 0 0 1 3.6 11.5a8.4 8.4 0 0 1 8.4-8.4 8.4 8.4 0 0 1 9 8.4Z"/></svg>
+          Atendimento
+        </button>
+        <button class="nav-item" data-view="agenda">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
+          Agenda
+        </button>
+        <button class="nav-item" data-view="pacientes">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/></svg>
+          Pacientes
+        </button>
+        <button class="nav-item" data-view="prontuario">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>
+          Prontuário
+        </button>
+        <button class="nav-item" data-view="relatorios">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 4-6"/></svg>
+          Relatórios
+        </button>
+        <button class="nav-item" data-view="configuracoes">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+          Configurações
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="side-status"><span id="status-dot" class="dot ok"></span><span id="status-text">Servidor local</span></div>
+        <small>Dados salvos nesta máquina</small>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="page-heading">
+          <h1 id="page-title">Atendimento</h1>
+          <p id="page-subtitle">Visão geral da clínica</p>
+        </div>
+        <div class="topbar-actions">
+          <span class="pill" id="clock"></span>
+          <button class="icon-btn" id="theme-toggle" type="button" title="Alternar tema" aria-label="Alternar tema">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          </button>
+          <button class="icon-btn" id="lock-btn" type="button" title="Bloquear painel" aria-label="Bloquear painel">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <section class="views">
+        <div class="view" data-view="atendimento"></div>
+        <div class="view" data-view="agenda"></div>
+        <div class="view" data-view="pacientes"></div>
+        <div class="view" data-view="prontuario"></div>
+        <div class="view" data-view="relatorios"></div>
+        <div class="view" data-view="configuracoes"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
