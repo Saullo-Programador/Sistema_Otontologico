@@ -965,6 +965,197 @@ p {
   margin-top: 16px;
 }
 
+/* ---------- prontuario e odontograma ---------- */
+.patient-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.odontogram {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 8px 0 14px;
+}
+
+.odontogram-quadrant {
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  padding: 10px;
+  background: var(--panel-2);
+}
+
+.odontogram-label {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 8px;
+}
+
+.odontogram-teeth {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.tooth {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.tooth:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+}
+
+.tooth-number {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tooth.t-carie {
+  background: color-mix(in srgb, var(--red) 22%, var(--panel));
+  border-color: var(--red);
+}
+
+.tooth.t-restaurado {
+  background: color-mix(in srgb, var(--accent) 22%, var(--panel));
+  border-color: var(--accent);
+}
+
+.tooth.t-coroa,
+.tooth.t-implante,
+.tooth.t-selante {
+  background: color-mix(in srgb, var(--blue) 24%, var(--panel));
+  border-color: var(--blue);
+}
+
+.tooth.t-canal {
+  background: color-mix(in srgb, #d9a441 26%, var(--panel));
+  border-color: #d9a441;
+}
+
+.tooth.t-ausente,
+.tooth.t-extraido {
+  background: color-mix(in srgb, var(--muted) 22%, var(--panel));
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.tooth.t-fratura {
+  background: color-mix(in srgb, var(--red) 34%, var(--panel));
+  border-color: var(--red);
+}
+
+.odontogram-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 6px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dot-cond {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  border: 1px solid var(--line-2);
+  display: inline-block;
+}
+
+.dot-cond.t-carie {
+  background: var(--red);
+}
+.dot-cond.t-restaurado {
+  background: var(--accent);
+}
+.dot-cond.t-coroa {
+  background: var(--blue);
+}
+.dot-cond.t-canal {
+  background: #d9a441;
+}
+.dot-cond.t-ausente {
+  background: var(--muted);
+}
+
+.tooth-editor {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-2);
+}
+
+.check-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.check-list.inline {
+  margin-top: 4px;
+}
+
+.check-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.timeline-item {
+  border: 1px solid var(--line-2);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--panel-2);
+}
+
+.timeline-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.timeline-text {
+  margin: 8px 0;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.timeline-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 @media (max-width: 1000px) {
   .grid.cols-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));

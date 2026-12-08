@@ -1,10 +1,103 @@
 import { requireSession } from '../middleware/session.js';
 import { BUSY_STATUS, parseDateTime } from '../../services/scheduling.js';
 import { localDateKey } from '../../store.js';
+import { TOOTH_NUMBERS } from '../../schema.js';
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_ONLY_BR = /^\d{1,2}\/\d{1,2}\/\d{4}$/;
 const APPOINTMENT_FIELDS = ['dentist', 'room', 'notes'];
+
+export const TOOTH_CONDITIONS = [
+  'saudavel',
+  'carie',
+  'restaurado',
+  'coroa',
+  'implante',
+  'canal',
+  'selante',
+  'fratura',
+  'ausente',
+  'extraido',
+];
+
+const TOOTH_SURFACES = ['oclusal', 'mesial', 'distal', 'vestibular', 'lingual'];
+
+function httpError(message, status = 422) {
+  return Object.assign(new Error(message), { status });
+}
+
+function sanitizeText(value, max = 500) {
+  return String(value ?? '').trim().slice(0, max);
+}
+
+function cleanToothState(input = {}) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw httpError('Estado do dente invalido.');
+  }
+  const state = {};
+
+  if ('condition' in input) {
+    const condition = String(input.condition || '').trim();
+    if (condition && !TOOTH_CONDITIONS.includes(condition)) {
+      throw httpError('Condicao do dente invalida.');
+    }
+    state.condition = condition || 'saudavel';
+  }
+
+  if ('surfaces' in input) {
+    const list = Array.isArray(input.surfaces) ? input.surfaces.map(String) : [];
+    const invalid = list.find((surface) => !TOOTH_SURFACES.includes(surface));
+    if (invalid) throw httpError('Face do dente invalida.');
+    state.surfaces = [...new Set(list)];
+  }
+
+  if ('notes' in input) state.notes = sanitizeText(input.notes, 500);
+
+  return state;
+}
+
+function decorateRecord(store, record) {
+  if (!record) return null;
+  const patient = store.getById('patients', record.patientId);
+  const procedures = (record.procedureIds || [])
+    .map((id) => store.getById('procedures', id))
+    .filter(Boolean);
+  const appointment = record.appointmentId
+    ? store.getById('appointments', record.appointmentId)
+    : null;
+  return {
+    ...record,
+    patientName: patient?.name || 'Paciente removido',
+    procedureNames: procedures.map((procedure) => procedure.name),
+    appointmentStart: appointment?.start || '',
+  };
+}
+
+function listRecords(store, query = {}) {
+  let items = store.list('records');
+  if (query.patientId) items = items.filter((item) => item.patientId === query.patientId);
+  if (query.appointmentId) {
+    items = items.filter((item) => item.appointmentId === query.appointmentId);
+  }
+  const needle = String(query.q || '').trim().toLowerCase();
+  if (needle) {
+    items = items.filter((item) =>
+      [item.text, item.dentist, ...(item.teeth || [])].join(' ').toLowerCase().includes(needle),
+    );
+  }
+  const limit = Math.min(Math.max(Number(query.limit) || 200, 1), 1000);
+  return items
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .slice(0, limit)
+    .map((item) => decorateRecord(store, item));
+}
+
+function assertTooth(tooth) {
+  if (!TOOTH_NUMBERS.includes(String(tooth))) {
+    throw httpError('Numero de dente invalido.');
+  }
+  return String(tooth);
+}
 
 function decorateAppointment(store, appointment) {
   if (!appointment) return null;
@@ -313,6 +406,72 @@ export function registerClinicRoutes(app, { store, scheduling, auth }) {
         excludeId: req.query.excludeId || null,
       });
       res.json({ slots });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /* ------------------------------ Prontuario --------------------------- */
+
+  app.get('/api/records', guard, (req, res, next) => {
+    try {
+      res.json({ records: listRecords(store, req.query) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/records/:id', guard, (req, res) => {
+    const record = decorateRecord(store, store.getById('records', req.params.id));
+    if (!record) return res.status(404).json({ error: 'Evolucao nao encontrada.' });
+    res.json({ record });
+  });
+
+  // Prontuario e append-only: cada evolucao vira um novo registro auditavel.
+  app.post('/api/records', guard, (req, res, next) => {
+    try {
+      const body = req.body || {};
+      const patient = store.getById('patients', body.patientId);
+      if (!patient) return res.status(404).json({ error: 'Paciente nao encontrado.' });
+      const record = store.create('records', body);
+      res.status(201).json({ ok: true, record: decorateRecord(store, record) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /* ----------------------------- Odontograma --------------------------- */
+
+  app.get('/api/patients/:id/odontogram', guard, (req, res) => {
+    const patient = store.getById('patients', req.params.id);
+    if (!patient) return res.status(404).json({ error: 'Paciente nao encontrado.' });
+    res.json({ odontogram: store.getOdontogram(patient.id) });
+  });
+
+  app.put('/api/patients/:id/odontogram/:tooth', guard, (req, res, next) => {
+    try {
+      const patient = store.getById('patients', req.params.id);
+      if (!patient) return res.status(404).json({ error: 'Paciente nao encontrado.' });
+      const tooth = assertTooth(req.params.tooth);
+      const state = cleanToothState(req.body);
+      const updated = store.setToothState(patient.id, tooth, state);
+      res.json({ ok: true, tooth, state: updated });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.delete('/api/patients/:id/odontogram/:tooth', guard, (req, res, next) => {
+    try {
+      const patient = store.getById('patients', req.params.id);
+      if (!patient) return res.status(404).json({ error: 'Paciente nao encontrado.' });
+      const tooth = assertTooth(req.params.tooth);
+      const state = store.setToothState(patient.id, tooth, {
+        condition: 'saudavel',
+        surfaces: [],
+        notes: '',
+      });
+      res.json({ ok: true, tooth, state });
     } catch (error) {
       next(error);
     }

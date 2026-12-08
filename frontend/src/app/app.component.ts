@@ -9,6 +9,7 @@ import { SettingsComponent } from './components/settings/settings.component';
 import { PlaceholderComponent } from './components/placeholder/placeholder.component';
 import { PatientsComponent } from './components/patients/patients.component';
 import { AgendaComponent } from './components/agenda/agenda.component';
+import { RecordsComponent } from './components/records/records.component';
 
 @Component({
   selector: 'app-root',
@@ -21,6 +22,7 @@ import { AgendaComponent } from './components/agenda/agenda.component';
     PlaceholderComponent,
     PatientsComponent,
     AgendaComponent,
+    RecordsComponent,
   ],
   template: `
   <div class="gate" *ngIf="state.locked">
@@ -121,7 +123,7 @@ import { AgendaComponent } from './components/agenda/agenda.component';
           <app-patients *ngIf="state.view==='pacientes'"></app-patients>
         </div>
         <div class="view" [class.active]="state.view === 'prontuario'">
-          <app-placeholder *ngIf="state.view==='prontuario'" view="prontuario"></app-placeholder>
+          <app-records *ngIf="state.view==='prontuario'"></app-records>
         </div>
         <div class="view" [class.active]="state.view === 'relatorios'">
           <app-placeholder *ngIf="state.view==='relatorios'" view="relatorios"></app-placeholder>
