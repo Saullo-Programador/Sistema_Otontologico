@@ -93,3 +93,17 @@ test('configuracoes publicas nunca expoem o PIN', () => {
   assert.equal(settings.pin, undefined);
   assert.equal(settings.pinSet, true);
 });
+
+test('stats conta consultas pela data LOCAL, nao por UTC', () => {
+  const { store } = tempStore();
+  const patient = store.create('patients', { name: 'Ana', phone: '11912345678' });
+  const today = new Date();
+  const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
+  const at = (base, hour, minute) => new Date(base.getFullYear(), base.getMonth(), base.getDate(), hour, minute, 0, 0).toISOString();
+
+  store.create('appointments', { patientId: patient.id, start: at(today, 23, 0), end: at(today, 23, 30) });
+  assert.equal(store.stats().appointmentsToday, 1);
+
+  store.create('appointments', { patientId: patient.id, start: at(yesterday, 23, 0), end: at(yesterday, 23, 30) });
+  assert.equal(store.stats().appointmentsToday, 1, 'consulta de ontem 23:30 nao pode contar como hoje');
+});

@@ -76,21 +76,35 @@ export function createBackups({ store, now = () => Date.now() } = {}) {
     }
   }
 
+  /**
+   * Devido se o horario configurado de hoje ja passou e o ultimo backup e
+   * anterior a ele. Assim o backup perdido (PC desligado as 03:00) roda na
+   * primeira abertura do sistema e nao repete no mesmo dia.
+   */
   function dueForDaily() {
-    const last = Date.parse(store.getSettings().lastBackupAt || '');
+    const settings = store.getSettings();
+    const hour = Math.min(Math.max(Number(settings.backupHour) || 3, 0), 23);
+    const reference = new Date(now());
+    const scheduled = new Date(
+      reference.getFullYear(),
+      reference.getMonth(),
+      reference.getDate(),
+      hour,
+      0,
+      0,
+      0,
+    );
+    if (reference < scheduled) return false;
+    const last = Date.parse(settings.lastBackupAt || '');
     if (!Number.isFinite(last)) return true;
-    return now() - last >= 24 * 60 * 60 * 1000;
+    return last < scheduled.getTime();
   }
 
   function start() {
     if (timer) return;
     const tick = () => {
-      const settings = store.getSettings();
-      const hour = Math.min(Math.max(Number(settings.backupHour) || 3, 0), 23);
-      const current = new Date(now());
-      if (current.getHours() === hour && dueForDaily()) {
-        run('automatico').catch((error) => console.error('[backup] Falha no backup diario:', error.message));
-      }
+      if (!dueForDaily()) return;
+      run('automatico').catch((error) => console.error('[backup] Falha no backup diario:', error.message));
     };
     tick();
     timer = setInterval(tick, 30 * 60 * 1000);
