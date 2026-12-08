@@ -12,6 +12,9 @@ import {
 
 export const DEFAULT_DATA_DIR = path.resolve(import.meta.dirname, '..', 'data');
 
+/** Marcador devolvido ao painel no lugar das chaves de IA. */
+export const MASKED_SECRET = '••••••';
+
 function clone(value) {
   return structuredClone(value);
 }
@@ -162,10 +165,17 @@ export function createStore({ dataDir = DEFAULT_DATA_DIR } = {}) {
     return clone(db.settings);
   }
 
-  /** Configuracoes seguras para o painel (nunca devolve o hash do PIN). */
+  /** Configuracoes seguras para o painel (nunca devolve o hash do PIN nem as chaves de IA). */
   function publicSettings() {
     const { pin, ...rest } = clone(db.settings);
-    return { ...rest, pinSet: Boolean(pin?.hash) };
+    return {
+      ...rest,
+      groqApiKey: rest.groqApiKey ? MASKED_SECRET : '',
+      geminiApiKey: rest.geminiApiKey ? MASKED_SECRET : '',
+      groqApiKeySet: Boolean(rest.groqApiKey),
+      geminiApiKeySet: Boolean(rest.geminiApiKey),
+      pinSet: Boolean(pin?.hash),
+    };
   }
 
   /* ----------------------------- escrita ------------------------------ */

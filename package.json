@@ -6,17 +6,24 @@
   "description": "Sistema local para clinicas odontologicas: atendimento por WhatsApp, agenda, prontuario, relatorios e backup.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node scripts/start.mjs",
+    "start:server": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test \"tests/*.test.mjs\"",
+    "test": "node --test --test-concurrency=4 \"tests/*.test.mjs\"",
     "migrate": "node scripts/migrate.js",
-    "build:dist": "powershell -ExecutionPolicy Bypass -File ./build-dist.ps1"
+    "build:dist": "powershell -ExecutionPolicy Bypass -File ./build-dist.ps1",
+    "frontend:install": "npm --prefix frontend install",
+    "frontend:build": "npm --prefix frontend run build",
+    "frontend:start": "npm --prefix frontend start"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.24",
     "express": "^5.3.0",
+    "pino": "^9.14.0",
+    "qrcode": "^1.5.4",
     "socket.io": "^4.8.4"
   }
 }

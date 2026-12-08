@@ -11,3 +11,9 @@ license.public.txt
 data/license-keys/
 .DS_Store
 Thumbs.db
+
+# Frontend Angular
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+

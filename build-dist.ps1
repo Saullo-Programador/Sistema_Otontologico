@@ -81,12 +81,16 @@ Set-Content -Path (Join-Path $distDir "Criar-Atalho.bat") -Value $shortcutBat -E
 $leiaMe = @"
 SISTEMA ODONTOLOGICO - GUIA RAPIDO
 
-1. Dê dois cliques em SistemaOdontologico.exe.
+1. De dois cliques em SistemaOdontologico.exe.
 2. O painel abre no navegador padrao.
 3. No primeiro acesso, o sistema pede para criar um PIN de 4 a 6 digitos.
    Guarde esse PIN: ele abre o painel desta maquina.
 4. O banco de dados fica em data\db.json e os backups em data\backups\.
 5. Para abrir o painel novamente, use o icone perto do relogio.
+6. WhatsApp: abra Atendimento, clique em Conectar e leia o QR Code com o
+   celular da clinica (WhatsApp > Aparelhos conectados). Em Configuracoes >
+   Inteligencia artificial, salve a chave da Groq ou do Gemini para a IA
+   responder e marcar consultas automaticamente.
 
 Atalho na Area de Trabalho: execute Criar-Atalho.bat.
 

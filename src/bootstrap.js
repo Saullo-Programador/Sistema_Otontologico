@@ -1,4 +1,5 @@
 import http from 'node:http';
+import path from 'node:path';
 import { Server as SocketServer } from 'socket.io';
 
 import { PUBLIC_DIR } from './paths.js';
@@ -7,6 +8,12 @@ import { createAuth } from './auth.js';
 import { createBackups } from './backup.js';
 import { createApp } from './http/createApp.js';
 import { readCookie } from './http/middleware/session.js';
+import { createScheduling } from './services/scheduling.js';
+import { createConversations } from './services/conversations.js';
+import { createAiRecovery } from './services/aiRecovery.js';
+import { createAttendance } from './services/attendance.js';
+import { createAiAgent } from './ai/agent.js';
+import { WhatsAppService } from './whatsapp.js';
 
 const DEFAULT_PORT = 3320;
 
@@ -31,17 +38,96 @@ export function createSocketGuard({ auth, allowedOrigins = [] } = {}) {
   };
 }
 
-export function createBootstrap({ publicDir = PUBLIC_DIR, dataDir, port, host } = {}) {
+export function createBootstrap({
+  publicDir = PUBLIC_DIR,
+  dataDir,
+  port,
+  host,
+  whatsapp: whatsappEnabled = true,
+  autoConnect = true,
+  recoveryIntervalMs = 60 * 1000,
+  autoBackup = true,
+} = {}) {
   const PORT = port ?? (Number(process.env.PORT) || DEFAULT_PORT);
   const HOST = host || process.env.HOST || '127.0.0.1';
 
   const store = createStore(dataDir ? { dataDir } : {});
   const auth = createAuth({ store });
   const backups = createBackups({ store });
+  const scheduling = createScheduling({ store });
 
-  const app = createApp({ publicDir, deps: { store, auth, backups } });
+  let broadcast = () => {};
+
+  const conversations = createConversations({
+    store,
+    onChange: (event) => {
+      broadcast('conversations:changed', event);
+      broadcast('conversations:stats', conversations.stats());
+    },
+  });
+
+  const aiAgent = createAiAgent({
+    store,
+    scheduling,
+    onNotice: (notice) => broadcast('ai:notice', notice),
+  });
+
+  let attendance = null;
+  const aiRecovery = createAiRecovery({
+    store,
+    handler: (item) => attendance.recover(item),
+    onExhausted: (item, error) => attendance.onProviderExhausted(item, error),
+    intervalMs: recoveryIntervalMs,
+  });
+
+  attendance = createAttendance({
+    store,
+    scheduling,
+    conversations,
+    aiAgent,
+    aiRecovery,
+    whatsapp: () => whatsapp,
+    broadcast: (event, payload) => broadcast(event, payload),
+    onNotice: (notice) => broadcast('ai:notice', notice),
+  });
+
+  let whatsapp = null;
+  if (whatsappEnabled) {
+    whatsapp = new WhatsAppService({
+      authDir: path.join(store.dataDir, 'whatsapp-auth'),
+      mediaDir: store.mediaDir,
+      getSettings: () => store.getSettings(),
+    });
+
+    whatsapp.on('status', (status) => broadcast('whatsapp:status', status));
+    whatsapp.on('qr', (qr) => broadcast('whatsapp:qr', { qr }));
+    whatsapp.on('message', (payload) => {
+      attendance.handleIncoming(payload).catch((error) => {
+        console.error('[atendimento] Falha ao responder mensagem:', error.message);
+      });
+    });
+    whatsapp.on('backlog', (payload) => {
+      attendance.handleIncoming(payload, { backlog: true }).catch((error) => {
+        console.error('[atendimento] Falha ao arquivar mensagem antiga:', error.message);
+      });
+    });
+    whatsapp.on('own-message', (payload) => {
+      attendance.handleOwnMessage(payload).catch((error) => {
+        console.error('[atendimento] Falha ao registrar mensagem manual:', error.message);
+      });
+    });
+  }
+
+  const app = createApp({
+    publicDir,
+    deps: { store, auth, backups, scheduling, conversations, whatsapp, aiAgent, aiRecovery, attendance },
+  });
   const server = http.createServer(app);
-  const io = new SocketServer(server, { serveClient: false });
+  const io = new SocketServer(server, { serveClient: true });
+  broadcast = (event, payload) => {
+    io.emit(event, payload);
+  };
+
   io.use(
     createSocketGuard({
       auth,
@@ -51,6 +137,8 @@ export function createBootstrap({ publicDir = PUBLIC_DIR, dataDir, port, host } 
 
   io.on('connection', (socket) => {
     socket.emit('stats', store.stats());
+    socket.emit('whatsapp:status', whatsapp ? whatsapp.getStatus() : { status: 'disabled', qr: null, me: null, error: null });
+    socket.emit('attendance:status', attendance.status());
   });
 
   let shuttingDown = false;
@@ -60,6 +148,14 @@ export function createBootstrap({ publicDir = PUBLIC_DIR, dataDir, port, host } 
     shuttingDown = true;
     console.log(`\n[server] Encerrando (${signal})...`);
     backups.stop();
+    aiRecovery.stop();
+    if (whatsapp) {
+      try {
+        await whatsapp.disconnect();
+      } catch {
+        /* encerramento best-effort */
+      }
+    }
     await store.flush().catch(() => {});
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 1500).unref();
@@ -84,7 +180,13 @@ export function createBootstrap({ publicDir = PUBLIC_DIR, dataDir, port, host } 
       console.log(`  Painel: http://${HOST}:${PORT}`);
       console.log('  Pressione Ctrl+C para encerrar.');
       console.log('');
-      backups.start();
+      if (autoBackup) backups.start();
+      aiRecovery.start();
+      if (whatsapp && autoConnect) {
+        whatsapp.connect().catch((error) => {
+          console.error('[WhatsApp] Falha ao iniciar a conexao:', error.message);
+        });
+      }
     });
 
     process.on('SIGINT', () => shutdown('SIGINT'));
@@ -92,5 +194,22 @@ export function createBootstrap({ publicDir = PUBLIC_DIR, dataDir, port, host } 
     return server;
   }
 
-  return { start, shutdown, app, server, io, store, auth, backups, port: PORT, host: HOST };
+  return {
+    start,
+    shutdown,
+    app,
+    server,
+    io,
+    store,
+    auth,
+    backups,
+    scheduling,
+    conversations,
+    whatsapp,
+    aiAgent,
+    aiRecovery,
+    attendance,
+    port: PORT,
+    host: HOST,
+  };
 }
