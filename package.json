@@ -6,7 +6,8 @@
   "description": "Sistema local para clinicas odontologicas: atendimento por WhatsApp, agenda, prontuario, relatorios e backup.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node scripts/start.mjs",
+    "start:server": "node server.js",
     "dev": "node --watch server.js",
     "test": "node --test --test-concurrency=4 \"tests/*.test.mjs\"",
     "migrate": "node scripts/migrate.js",
