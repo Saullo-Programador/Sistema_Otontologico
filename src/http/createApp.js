@@ -3,6 +3,7 @@ import express from 'express';
 
 import { createErrorHandler } from './middleware/errorHandler.js';
 import { registerSessionRoutes } from './routes/sessionRoutes.js';
+import { registerClinicRoutes } from './routes/clinicRoutes.js';
 import { registerApiRoutes } from './routes/apiRoutes.js';
 
 export function createApp({ publicDir, deps }) {
@@ -16,6 +17,7 @@ export function createApp({ publicDir, deps }) {
   });
 
   registerSessionRoutes(app, deps);
+  registerClinicRoutes(app, deps);
   registerApiRoutes(app, deps);
 
   app.use(express.static(publicDir, { extensions: ['html'], maxAge: '1h', etag: true }));

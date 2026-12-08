@@ -20,6 +20,10 @@ export class ApiService {
     return this.request<T>('PUT', path, body ?? {});
   }
 
+  async delete<T = any>(path: string): Promise<T> {
+    return this.request<T>('DELETE', path);
+  }
+
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
     try {
       const obs =
@@ -27,7 +31,9 @@ export class ApiService {
           ? this.http.get<T>(path, { withCredentials: true })
           : method === 'POST'
             ? this.http.post<T>(path, body, { withCredentials: true })
-            : this.http.put<T>(path, body, { withCredentials: true });
+            : method === 'PUT'
+              ? this.http.put<T>(path, body, { withCredentials: true })
+              : this.http.delete<T>(path, { withCredentials: true });
       return await firstValueFrom(obs);
     } catch (err) {
       if (err instanceof HttpErrorResponse) {
