@@ -126,12 +126,44 @@ export function createAttendance({
     return updated || conversation;
   }
 
+  /** Erro de configuracao (sem chave, chave invalida, modelo inexistente): nao adianta repetir. */
+  function isConfigError(error) {
+    if (!error) return false;
+    if (error.provider === 'sistema') return true;
+    const status = Number(error.status) || 0;
+    return status === 401 || status === 403 || status === 404;
+  }
+
+  /** Leva a conversa para atendimento humano na hora, sem gastar tentativas da fila. */
+  async function escalateConfig(conversation, reason) {
+    const current = conversations.getById(conversation.id) || conversation;
+    if (current.aiPaused) return current;
+    const cleanReason = String(reason || 'IA indisponivel por configuracao.').slice(0, 300);
+    const updated = conversations.pause(conversation.id, cleanReason);
+    conversations.addNote(conversation.id, `Transferido para atendimento humano: ${reason}`);
+    emitNotice(
+      'ai_config',
+      `${reason || 'IA indisponivel por configuracao.'} A conversa de ${current.name || current.phone} foi para atendimento humano.`,
+      { conversationId: conversation.id, reason: String(reason || '') },
+    );
+    await notifyOwner(updated || current, reason);
+    return updated || current;
+  }
+
   async function respond(conversationId) {
     const conversation = conversations.getById(conversationId);
     if (!conversation) return null;
     if (conversation.aiPaused) return null;
     if (!aiAgent) {
       throw new Error('A IA nao esta configurada neste servidor.');
+    }
+    if (aiAgent.providerOrder && aiAgent.providerOrder().length === 0) {
+      const error = Object.assign(
+        new Error('Nenhuma chave de IA configurada em Configuracoes > IA.'),
+        { provider: 'sistema', status: 0 },
+      );
+      await escalateConfig(conversation, error.message);
+      throw error;
     }
 
     const history = conversations.history(conversation.id, 30);
@@ -146,6 +178,10 @@ export function createAttendance({
         now: now(),
       });
     } catch (error) {
+      if (isConfigError(error)) {
+        await escalateConfig(conversation, error.message);
+        throw error;
+      }
       aiRecovery?.enqueue({
         conversationId: conversation.id,
         phone: conversation.phone,
@@ -177,15 +213,31 @@ export function createAttendance({
   async function handleIncoming(payload, { backlog = false } = {}) {
     const { phone, jid, name, text, media, at, messageId } = payload || {};
     if (!phone) return null;
-    const { conversation } = conversations.recordIncoming({ phone, jid, name, text, media, at, messageId });
+    const { conversation, duplicate } = conversations.recordIncoming({ phone, jid, name, text, media, at, messageId });
+    if (duplicate) return { conversation, reply: null, skipped: 'duplicada' };
     broadcast('conversations:stats', conversations.stats());
 
     if (backlog) return { conversation, reply: null, skipped: 'backlog' };
     if (!String(text || '').trim() && !media) return { conversation, reply: null, skipped: 'vazia' };
     if (conversation.aiPaused) return { conversation, reply: null, skipped: 'pausada' };
-    if (settings().aiEnabled === false) return { conversation, reply: null, skipped: 'ia_desligada' };
+    if (settings().aiEnabled === false) {
+      const escalated = await escalateConfig(conversation, 'IA desligada nas configuracoes.');
+      return { conversation: escalated, reply: null, skipped: 'ia_desligada' };
+    }
 
-    const reply = await queueFor(conversation.id, () => respond(conversation.id));
+    let reply;
+    try {
+      reply = await queueFor(conversation.id, () => respond(conversation.id));
+    } catch (error) {
+      if (isConfigError(error)) {
+        return {
+          conversation: conversations.getById(conversation.id) || conversation,
+          reply: null,
+          skipped: 'ia_config',
+        };
+      }
+      throw error;
+    }
     return { conversation, reply };
   }
 
@@ -211,11 +263,13 @@ export function createAttendance({
     if (!conversation) throw new ValidationError('Conversa nao encontrada.', 'conversationId');
     const clean = String(text || '').trim();
     if (!clean) throw new ValidationError('Escreva a mensagem antes de enviar.', 'text');
-    if (!conversation.aiPaused) {
-      conversations.pause(conversation.id, 'Atendimento manual pelo painel');
+    // Envia primeiro: se o WhatsApp estiver desconectado, a IA continua como estava.
+    const sent = await sendText(conversation, clean.slice(0, 4000));
+    const current = conversations.getById(conversation.id) || sent.conversation || conversation;
+    if (!current.aiPaused) {
+      conversations.pause(current.id, 'Atendimento manual pelo painel');
     }
-    const current = conversations.getById(conversation.id) || conversation;
-    return sendText(current, clean.slice(0, 4000));
+    return { ...sent, conversation: conversations.getById(conversation.id) || current };
   }
 
   async function recover(item) {
@@ -224,8 +278,17 @@ export function createAttendance({
       : conversations.getByPhone(item.phone);
     if (!conversation) throw new Error('Conversa da fila nao existe mais.');
     if (conversation.aiPaused) return null;
-    if (settings().aiEnabled === false) return null;
-    return respond(conversation.id);
+    if (settings().aiEnabled === false) {
+      await escalateConfig(conversation, 'IA desligada nas configuracoes.');
+      return null;
+    }
+    try {
+      return await respond(conversation.id);
+    } catch (error) {
+      // Erro de configuracao ja foi escalado para humano: nao conta tentativa.
+      if (isConfigError(error)) return null;
+      throw error;
+    }
   }
 
   async function onProviderExhausted(item, error) {

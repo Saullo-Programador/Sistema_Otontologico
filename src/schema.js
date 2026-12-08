@@ -216,6 +216,7 @@ export function validateRecord(collection, input) {
         direction: ensureInList(data.direction || 'in', ['in', 'out', 'system'], 'direction'),
         text,
         media,
+        externalId: optionalText(data.externalId, 100),
         at: data.at ? requireDate(data.at, 'horario') : new Date().toISOString(),
       };
     }

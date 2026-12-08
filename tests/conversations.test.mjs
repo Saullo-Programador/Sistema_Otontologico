@@ -83,6 +83,37 @@ test('busca por nome, telefone e paciente vinculado', () => {
   assert.equal(conversations.list({ q: '' }).length, 2);
 });
 
+test('externalId e persistido e a mesma mensagem nao duplica depois de reconectar', () => {
+  const { store, conversations } = setup();
+  const first = conversations.recordIncoming({
+    phone: '5531999990000',
+    name: 'Ana',
+    text: 'Oi',
+    messageId: 'ABC123',
+  });
+  assert.equal(first.message.externalId, 'ABC123');
+  assert.equal(store.list('messages')[0].externalId, 'ABC123');
+
+  const again = conversations.recordIncoming({
+    phone: '5531999990000',
+    name: 'Ana',
+    text: 'Oi',
+    messageId: 'ABC123',
+  });
+  assert.equal(again.duplicate, true);
+  assert.equal(again.message.id, first.message.id);
+  assert.equal(conversations.messages(first.conversation.id).length, 1);
+  assert.equal(conversations.getById(first.conversation.id).unread, 1);
+});
+
+test('mesmo externalId em conversas diferentes nao bloqueia a outra conversa', () => {
+  const { conversations } = setup();
+  conversations.recordIncoming({ phone: '5531999990000', text: 'Oi', messageId: 'XYZ' });
+  const other = conversations.recordIncoming({ phone: '5531977776666', text: 'Oi', messageId: 'XYZ' });
+  assert.notEqual(other.duplicate, true);
+  assert.equal(conversations.messages(other.conversation.id).length, 1);
+});
+
 test('pausar e devolver afetam somente uma conversa', () => {
   const { store, conversations } = setup();
   const a = conversations.recordIncoming({ phone: '5531999990000', text: 'Oi' }).conversation;

@@ -21,9 +21,10 @@ test('API: health, PIN, sessao, configuracoes e backup', async (t) => {
   t.after(async () => {
     console.log = originalLog;
     await boot.store.flush().catch(() => {});
-    boot.server.close();
     boot.backups.stop();
     boot.aiRecovery.stop();
+    boot.server.closeAllConnections?.();
+    await new Promise((resolve) => boot.server.close(resolve));
   });
 
   const request = async (method, route, body, useCookie = true) => {

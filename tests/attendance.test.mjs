@@ -17,7 +17,7 @@ const HOURS = Object.fromEntries(
   ]),
 );
 
-function setup({ respond } = {}) {
+function setup({ respond, providers = ['groq'] } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'so-atend-'));
   const store = createStore({ dataDir });
   store.updateSettings({
@@ -37,7 +37,7 @@ function setup({ respond } = {}) {
       if (respond) return respond(payload);
       return { text: 'Ola! Como posso ajudar?', provider: 'Groq', toolCalls: [] };
     },
-    providerOrder: () => ['groq'],
+    providerOrder: () => providers,
   };
 
   const sent = [];
@@ -174,6 +174,19 @@ test('transferir pausa apenas a conversa, grava o motivo no historico e avisa a 
   assert.match(notice.text, /dor forte/);
 });
 
+test('falha de envio no painel nao pausa a conversa', async () => {
+  const { conversations, attendance, whatsapp } = setup();
+  const conversation = conversations.recordIncoming({ phone: '5531999990000', text: 'Oi' }).conversation;
+  whatsapp.sendText = async () => {
+    throw Object.assign(new Error('O WhatsApp nao esta conectado. Conecte pelo QR Code.'), { status: 409 });
+  };
+
+  await assert.rejects(() => attendance.sendFromPanel(conversation.id, 'Oi Ana'), /nao esta conectado/);
+  const current = conversations.getById(conversation.id);
+  assert.equal(current.aiPaused, false, 'a IA continua ativa porque nada foi enviado');
+  assert.equal(conversations.messages(conversation.id).at(-1).direction, 'in');
+});
+
 test('resposta do painel envia pelo WhatsApp e pausa a IA', async () => {
   const { store, conversations, sent, attendance } = setup();
   const conversation = conversations.recordIncoming({ phone: '5531999990000', text: 'Oi' }).conversation;
@@ -208,13 +221,63 @@ test('status do atendimento informa WhatsApp, IA e fila', () => {
   assert.equal(status.recovery, 0);
 });
 
-test('com a IA desligada a mensagem fica no historico e nao ha resposta automatica', async () => {
+test('com a IA desligada a mensagem fica no historico, a conversa vai para humano e nao ha resposta automatica', async () => {
   const ctx = setup();
   ctx.store.updateSettings({ aiEnabled: false });
   const result = await ctx.attendance.handleIncoming({ phone: '5531999990000', name: 'Ana', text: 'Oi' });
   assert.equal(result.skipped, 'ia_desligada');
-  assert.equal(ctx.sent.length, 0);
-  assert.equal(ctx.conversations.messages(result.conversation.id).length, 1);
+  assert.equal(ctx.sent.length, 1, 'avisa o responsavel uma vez');
+  const conversation = ctx.store.getById('conversations', result.conversation.id);
+  assert.equal(conversation.aiPaused, true);
+  assert.match(conversation.pauseReason, /desligada/);
+  assert.equal(
+    ctx.conversations.messages(result.conversation.id).filter((msg) => msg.direction === 'in').length,
+    1,
+  );
+  assert.ok(ctx.notices.some((notice) => notice.type === 'ai_config'));
+  assert.equal(ctx.aiRecovery.pending().length, 0, 'nao enfileira sem IA');
+});
+
+test('IA sem chave configurada pausa na hora, avisa o painel e nao enfileira', async () => {
+  const ctx = setup({ providers: [] });
+  const result = await ctx.attendance.handleIncoming({ phone: '5531999990000', name: 'Ana', text: 'Oi' });
+  assert.equal(result.skipped, 'ia_config');
+  assert.equal(ctx.aiRecovery.pending().length, 0);
+  const conversation = ctx.store.getById('conversations', result.conversation.id);
+  assert.equal(conversation.aiPaused, true);
+  assert.match(conversation.pauseReason, /Nenhuma chave/);
+  assert.ok(ctx.notices.some((notice) => notice.type === 'ai_config'));
+  assert.ok(ctx.sent.some((msg) => msg.jid === '5531888880000@s.whatsapp.net'));
+  assert.ok(
+    ctx.conversations.messages(result.conversation.id).some((msg) => msg.direction === 'system'),
+  );
+});
+
+test('chave invalida (401) transfere na hora e nao gasta tentativas da fila', async () => {
+  const ctx = setup({
+    respond: async () => {
+      throw Object.assign(new Error('A chave da API do Groq esta invalida ou sem permissao.'), {
+        provider: 'Groq',
+        status: 401,
+      });
+    },
+  });
+  const result = await ctx.attendance.handleIncoming({ phone: '5531999990000', name: 'Ana', text: 'Oi' });
+  assert.equal(result.skipped, 'ia_config');
+  assert.equal(ctx.aiRecovery.pending().length, 0);
+  const conversation = ctx.store.getById('conversations', result.conversation.id);
+  assert.equal(conversation.aiPaused, true);
+  assert.match(conversation.pauseReason, /invalida/);
+});
+
+test('aviso de configuracao aparece uma vez so por conversa', async () => {
+  const ctx = setup({ providers: [] });
+  const first = await ctx.attendance.handleIncoming({ phone: '5531999990000', name: 'Ana', text: 'Oi' });
+  assert.equal(first.skipped, 'ia_config');
+  const noticesBefore = ctx.notices.filter((notice) => notice.type === 'ai_config').length;
+  const second = await ctx.attendance.handleIncoming({ phone: '5531999990000', name: 'Ana', text: 'Alo?' });
+  assert.equal(second.skipped, 'pausada');
+  assert.equal(ctx.notices.filter((notice) => notice.type === 'ai_config').length, noticesBefore);
 });
 
 test('midia sem legenda e gravada no historico com media preenchida', async () => {

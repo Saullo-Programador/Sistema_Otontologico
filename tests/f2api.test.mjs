@@ -20,8 +20,9 @@ test('API F2: status, conversas, pausa por conversa e chaves mascaradas', async 
   t.after(async () => {
     console.log = originalLog;
     await boot.store.flush().catch(() => {});
-    boot.server.close();
     boot.aiRecovery.stop();
+    boot.server.closeAllConnections?.();
+    await new Promise((resolve) => boot.server.close(resolve));
   });
 
   const request = async (method, route, body) => {

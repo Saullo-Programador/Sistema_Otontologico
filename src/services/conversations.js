@@ -117,6 +117,16 @@ export function createConversations({ store, onChange = () => {} }) {
   function recordIncoming({ phone, jid, name, text, media, at, messageId = '' }) {
     let conversation = ensureForPhone({ phone, jid, name });
     conversation = ensurePatient(conversation, name);
+    if (messageId) {
+      const existing = store.findOne(
+        'messages',
+        (item) => item.conversationId === conversation.id && item.externalId === messageId,
+      );
+      if (existing) {
+        // Reenvio do WhatsApp depois de reconectar: nao duplica o historico.
+        return { conversation, message: existing, duplicate: true };
+      }
+    }
     const timestamp = at ? new Date(at).toISOString() : new Date().toISOString();
     const message = store.create(
       'messages',
@@ -126,6 +136,7 @@ export function createConversations({ store, onChange = () => {} }) {
         direction: 'in',
         text: String(text || '').slice(0, 8000),
         media: media || null,
+        externalId: messageId,
         at: timestamp,
       },
       { actor: 'sistema' },
@@ -141,7 +152,6 @@ export function createConversations({ store, onChange = () => {} }) {
         },
         { actor: 'sistema' },
       ) || conversation;
-    if (messageId) message.externalId = messageId;
     onChange({ type: 'message', conversation: updated, message });
     return { conversation: updated, message };
   }
