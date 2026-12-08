@@ -4,8 +4,14 @@ import path from 'node:path';
 /** Raiz do projeto (este arquivo vive em src/). */
 export const ROOT = path.resolve(import.meta.dirname, '..');
 
+// Em desenvolvimento o painel Angular e gerado em frontend/dist pelo `npm start`.
 const angularDist = path.resolve(ROOT, 'frontend', 'dist', 'sistema-odontologico-frontend', 'browser');
-const legacyPublic = path.resolve(ROOT, 'public');
+// No pacote portatil (build:dist) apenas o build pronto e copiado para ui/.
+const packagedUi = path.resolve(ROOT, 'ui');
 
-// Prefere o build Angular quando existir; fallback para o frontend legado.
-export const PUBLIC_DIR = fs.existsSync(angularDist) ? angularDist : legacyPublic;
+const candidates = process.env.PUBLIC_DIR
+  ? [path.resolve(process.env.PUBLIC_DIR), angularDist, packagedUi]
+  : [angularDist, packagedUi];
+
+// Usa a primeira pasta que realmente contenha o index do painel.
+export const PUBLIC_DIR = candidates.find((dir) => fs.existsSync(path.join(dir, 'index.html'))) || angularDist;

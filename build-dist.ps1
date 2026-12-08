@@ -47,11 +47,26 @@ if (-not (Test-Path $nodeSystemPath)) {
 }
 Copy-Item $nodeSystemPath (Join-Path $distDir "engine\node.exe") -Force
 
+Write-Host "[+] Gerando build do painel Angular..." -ForegroundColor Green
+if (-not (Test-Path (Join-Path $rootDir "frontend\node_modules"))) {
+    & npm --prefix frontend install --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar as dependencias do frontend." }
+}
+& npm --prefix frontend run build
+if ($LASTEXITCODE -ne 0) { throw "Falha ao gerar o build do frontend Angular." }
+
+$frontendBuild = Join-Path $rootDir "frontend\dist\sistema-odontologico-frontend\browser"
+if (-not (Test-Path (Join-Path $frontendBuild "index.html"))) {
+    throw "Build do frontend Angular nao encontrado em $frontendBuild."
+}
+
 Write-Host "[+] Copiando codigo e painel..." -ForegroundColor Green
 Copy-Item (Join-Path $rootDir "server.js") $distDir -Force
 Copy-Item (Join-Path $rootDir "package.json") $distDir -Force
-Copy-Item -Recurse (Join-Path $rootDir "public") $distDir -Force
 Copy-Item -Recurse (Join-Path $rootDir "src") $distDir -Force
+$uiDir = Join-Path $distDir "ui"
+New-Item -ItemType Directory -Path $uiDir -Force | Out-Null
+Copy-Item -Recurse -Force (Join-Path $frontendBuild "*") $uiDir
 
 if (Test-Path (Join-Path $rootDir "license.public.txt")) {
     Copy-Item (Join-Path $rootDir "license.public.txt") $distDir -Force
