@@ -198,7 +198,7 @@ function listProcedures(store, { q = '', includeInactive = false } = {}) {
     .sort((a, b) => String(a.name).localeCompare(String(b.name), 'pt-BR'));
 }
 
-export function registerClinicRoutes(app, { store, scheduling, auth, followUp }) {
+export function registerClinicRoutes(app, { store, scheduling, auth, followUp, reports }) {
   const guard = requireSession(auth);
 
   /* ------------------------------ Pacientes ---------------------------- */
@@ -619,5 +619,15 @@ export function registerClinicRoutes(app, { store, scheduling, auth, followUp })
     const removed = store.remove('recalls', req.params.id);
     if (!removed) return res.status(404).json({ error: 'Recall nao encontrado.' });
     res.json({ ok: true });
+  });
+
+  /* ------------------------------ Relatorios ---------------------------- */
+
+  app.get('/api/reports/summary', guard, (req, res, next) => {
+    try {
+      res.json(reports.summary({ from: req.query.from, to: req.query.to }));
+    } catch (error) {
+      next(error);
+    }
   });
 }
