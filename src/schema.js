@@ -18,6 +18,7 @@ export const COLLECTIONS = [
   'recalls',
   'auditLog',
   'backups',
+  'aiRecovery',
 ];
 
 export const APPOINTMENT_STATUS = ['agendado', 'confirmado', 'atendido', 'faltou', 'cancelado', 'reagendado'];
@@ -50,6 +51,15 @@ export const DEFAULT_SETTINGS = {
   defaultDurationMin: 30,
   slotIntervalMin: 30,
   aiPersona: '',
+  aiEnabled: true,
+  aiProvider: 'groq',
+  groqApiKey: '',
+  groqModel: 'openai/gpt-oss-120b',
+  geminiApiKey: '',
+  geminiModel: 'gemini-flash-lite-latest',
+  clinicInfo: '',
+  transferMessage: 'Ja chamei uma pessoa da equipe para continuar com voce. So um instante, por favor.',
+  replyGroups: false,
   reminderHours: [24, 2],
   recallDays: 180,
   sessionIdleMinutes: 30,
@@ -75,6 +85,7 @@ export function defaultDb() {
     recalls: [],
     auditLog: [],
     backups: [],
+    aiRecovery: [],
   };
 }
 
@@ -184,11 +195,15 @@ export function validateRecord(collection, input) {
       if (!isValidPhone(phone)) throw new ValidationError('Telefone invalido na conversa.', 'phone');
       return {
         phone,
+        jid: optionalText(data.jid, 120),
         patientId: optionalText(data.patientId, 60),
         name: optionalText(data.name, 120),
         aiPaused: Boolean(data.aiPaused),
         pauseReason: optionalText(data.pauseReason, 300),
         assignedTo: optionalText(data.assignedTo, 120),
+        lastMessageAt: data.lastMessageAt ? requireDate(data.lastMessageAt, 'ultima mensagem') : '',
+        lastMessageText: optionalText(data.lastMessageText, 200),
+        unread: Math.max(0, Math.round(Number(data.unread) || 0)),
       };
     }
     case 'messages': {
@@ -198,7 +213,7 @@ export function validateRecord(collection, input) {
       return {
         conversationId: requireText(data.conversationId, 'conversa', { max: 60 }),
         phone: normalizePhone(data.phone),
-        direction: ensureInList(data.direction || 'in', ['in', 'out'], 'direction'),
+        direction: ensureInList(data.direction || 'in', ['in', 'out', 'system'], 'direction'),
         text,
         media,
         at: data.at ? requireDate(data.at, 'horario') : new Date().toISOString(),
@@ -250,6 +265,22 @@ export function validateRecord(collection, input) {
         size: Math.max(0, Number(data.size) || 0),
         kind: ensureInList(data.kind || 'automatico', ['automatico', 'manual'], 'tipo'),
       };
+    case 'aiRecovery': {
+      const text = optionalText(data.text, 8000);
+      const media = data.media && typeof data.media === 'object' ? data.media : null;
+      if (!text && !media) throw new ValidationError('Mensagem vazia na fila da IA.', 'text');
+      return {
+        conversationId: optionalText(data.conversationId, 60),
+        phone: normalizePhone(data.phone),
+        jid: optionalText(data.jid, 120),
+        text,
+        media,
+        at: data.at ? requireDate(data.at, 'horario') : new Date().toISOString(),
+        attempts: Math.max(0, Number(data.attempts) || 0),
+        lastError: optionalText(data.lastError, 500),
+        status: ensureInList(data.status || 'pendente', ['pendente', 'resolvido', 'falhou'], 'status'),
+      };
+    }
     default:
       throw new ValidationError(`Colecao desconhecida: ${collection}`);
   }

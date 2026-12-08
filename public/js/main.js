@@ -1,12 +1,14 @@
 import { get, post } from './api.js';
 import { applyTheme, current, navigate, startClock, storedTheme, toast, escapeHtml } from './ui.js';
-import { renderDashboard, renderPlaceholder } from './screens/dashboard.js';
+import { renderAtendimento } from './screens/atendimento.js';
+import { renderPlaceholder } from './screens/dashboard.js';
 import { renderSettings } from './screens/settings.js';
 
 const state = { settings: null, stats: null, backups: [] };
 let idleMinutes = 30;
 let idleTimer = null;
 let locked = true;
+let socket = null;
 
 const gate = document.getElementById('gate');
 const app = document.getElementById('app');
@@ -60,8 +62,37 @@ async function openPanel() {
   gate.hidden = true;
   app.hidden = false;
   await loadState();
+  connectSocket();
   renderAll();
   resetIdle();
+}
+
+/** Socket autenticado pelo cookie de sessao (o servidor recusa sem PIN). */
+function connectSocket() {
+  if (socket || typeof window.io !== 'function') return;
+  socket = window.io({ withCredentials: true });
+  socket.on('connect_error', (error) => {
+    if (!locked) console.warn('[socket]', error?.message || error);
+  });
+  socket.on('stats', (stats) => {
+    state.stats = stats;
+    if (current() === 'atendimento') renderView('atendimento');
+  });
+  socket.on('conversations:stats', (stats) => {
+    state.conversations = stats;
+    const target = document.querySelector('[data-view="atendimento"]');
+    if (target && current() === 'atendimento') {
+      const el = target.querySelector('#stat-waiting');
+      if (el) el.textContent = String(stats?.waitingHuman ?? 0);
+    }
+  });
+}
+
+function disconnectSocket() {
+  if (socket) {
+    socket.disconnect();
+    socket = null;
+  }
 }
 
 async function loadState() {
@@ -82,7 +113,7 @@ function renderView(view) {
   const container = document.querySelector(`.view[data-view="${view}"]`);
   if (!container) return;
   if (view === 'atendimento') {
-    renderDashboard(container, state);
+    renderAtendimento(container, state, { socket });
   } else if (view === 'configuracoes') {
     renderSettings(container, state, { onSaved: () => renderView('configuracoes') });
   } else {
@@ -93,6 +124,7 @@ function renderView(view) {
 function lock(reason = '') {
   if (locked) return;
   locked = true;
+  disconnectSocket();
   post('/api/session/logout').catch(() => {});
   const configured = Boolean(state.settings?.pinSet ?? true);
   showGate({ configured });

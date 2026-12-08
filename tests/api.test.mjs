@@ -9,7 +9,7 @@ import { createBootstrap } from '../src/bootstrap.js';
 
 test('API: health, PIN, sessao, configuracoes e backup', async (t) => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'so-api-'));
-  const boot = createBootstrap({ dataDir, port: 0 });
+  const boot = createBootstrap({ dataDir, port: 0, whatsapp: false, autoBackup: false });
   boot.server.on('error', () => {});
   const originalLog = console.log;
   console.log = () => {};
@@ -23,6 +23,7 @@ test('API: health, PIN, sessao, configuracoes e backup', async (t) => {
     await boot.store.flush().catch(() => {});
     boot.server.close();
     boot.backups.stop();
+    boot.aiRecovery.stop();
   });
 
   const request = async (method, route, body, useCookie = true) => {

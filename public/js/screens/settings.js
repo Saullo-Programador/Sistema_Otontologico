@@ -44,6 +44,47 @@ export function renderSettings(container, state, { onSaved } = {}) {
       </div>
     </div>
 
+    <div class="card" id="ai-settings">
+      <h2>Inteligência artificial</h2>
+      <p class="hint" style="margin-bottom:14px">
+        A IA atende o WhatsApp, consulta a agenda e marca consultas de verdade. Groq é o provedor principal e o Gemini
+        entra como reserva automática. Sem chave configurada, a IA fica desligada e as mensagens vão para a fila.
+      </p>
+      <div class="form-row three">
+        <label class="field checkbox"><span><input name="aiEnabled" type="checkbox" ${s.aiEnabled !== false ? 'checked' : ''} /> Responder automaticamente pelo WhatsApp</span></label>
+        <label class="field"><span>Provedor principal</span>
+          <select name="aiProvider">
+            <option value="groq" ${s.aiProvider !== 'gemini' ? 'selected' : ''}>Groq</option>
+            <option value="gemini" ${s.aiProvider === 'gemini' ? 'selected' : ''}>Gemini</option>
+          </select>
+        </label>
+        <label class="field checkbox"><span><input name="replyGroups" type="checkbox" ${s.replyGroups ? 'checked' : ''} /> Responder também em grupos</span></label>
+      </div>
+      <div class="form-row three">
+        <label class="field"><span>Chave da Groq ${s.groqApiKeySet ? '(salva)' : ''}</span>
+          <input name="groqApiKey" type="password" autocomplete="off" placeholder="${s.groqApiKeySet ? 'Deixe vazio para manter a chave salva' : 'gsk_...'}" />
+        </label>
+        <label class="field"><span>Modelo Groq</span><input name="groqModel" maxlength="80" value="${escapeHtml(s.groqModel || 'openai/gpt-oss-120b')}" /></label>
+        <label class="field checkbox"><span><input name="clearGroq" type="checkbox" /> Remover chave da Groq</span></label>
+      </div>
+      <div class="form-row three">
+        <label class="field"><span>Chave do Gemini ${s.geminiApiKeySet ? '(salva)' : ''}</span>
+          <input name="geminiApiKey" type="password" autocomplete="off" placeholder="${s.geminiApiKeySet ? 'Deixe vazio para manter a chave salva' : 'AIza...'}" />
+        </label>
+        <label class="field"><span>Modelo Gemini</span><input name="geminiModel" maxlength="80" value="${escapeHtml(s.geminiModel || 'gemini-flash-lite-latest')}" /></label>
+        <label class="field checkbox"><span><input name="clearGemini" type="checkbox" /> Remover chave do Gemini</span></label>
+      </div>
+      <label class="field"><span>Persona / instruções extras da IA</span>
+        <textarea name="aiPersona" rows="3" maxlength="4000">${escapeHtml(s.aiPersona)}</textarea>
+      </label>
+      <label class="field"><span>Informações da clínica para a IA (endereço, convênios, formas de pagamento)</span>
+        <textarea name="clinicInfo" rows="3" maxlength="4000">${escapeHtml(s.clinicInfo)}</textarea>
+      </label>
+      <label class="field"><span>Mensagem padrão ao transferir para humano</span>
+        <textarea name="transferMessage" rows="2" maxlength="1000">${escapeHtml(s.transferMessage || '')}</textarea>
+      </label>
+    </div>
+
     <div class="card">
       <h2>Backup</h2>
       <p class="hint" style="margin-bottom:14px">Cópia do banco em <code>data/backups/</code>. O backup diário roda sozinho e a rotação mantém ${s.backupKeepDays ?? 7} dias.</p>
@@ -93,10 +134,27 @@ function wireSettings(container, state, onSaved) {
         'clinicName', 'clinicPhone', 'clinicAddress', 'clinicDocument', 'notifyPhone',
         'defaultDurationMin', 'slotIntervalMin', 'recallDays', 'backupHour', 'backupKeepDays',
         'theme', 'sessionIdleMinutes',
+        'aiProvider', 'groqModel', 'geminiModel', 'aiPersona', 'clinicInfo', 'transferMessage',
       ];
       for (const name of fields) {
         const input = container.querySelector(`[name="${name}"]`);
         if (input) payload[name] = input.value;
+      }
+      for (const [name, key] of [
+        ['aiEnabled', 'aiEnabled'],
+        ['replyGroups', 'replyGroups'],
+      ]) {
+        const input = container.querySelector(`[name="${name}"]`);
+        if (input) payload[key] = input.checked;
+      }
+      for (const [clear, key] of [
+        ['clearGroq', 'groqApiKey'],
+        ['clearGemini', 'geminiApiKey'],
+      ]) {
+        const clearBox = container.querySelector(`[name="${clear}"]`);
+        const keyInput = container.querySelector(`[name="${key}"]`);
+        if (clearBox?.checked) payload[key] = '__clear__';
+        else if (keyInput?.value.trim()) payload[key] = keyInput.value.trim();
       }
       const reminder = container.querySelector('[name="reminderHours"]').value;
       payload.reminderHours = reminder.split(/[,;\s]+/).map(Number).filter((n) => n > 0);
