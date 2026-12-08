@@ -41,7 +41,36 @@ test('rotacao remove backups com mais de 7 dias', async () => {
   assert.equal(fs.existsSync(recent), true);
 });
 
-test('backup diario e devido quando nao ha backup anterior', () => {
-  const { backups } = setup();
+test('backup diario roda na primeira abertura depois do horario, mesmo com o PC desligado', async () => {
+  let clock = new Date(2026, 11, 6, 1, 0, 0).getTime(); // antes das 03:00
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'so-backup-'));
+  const store = createStore({ dataDir });
+  const backups = createBackups({ store, now: () => clock });
+
+  store.updateSettings({ backupHour: 3, lastBackupAt: new Date(2026, 11, 5, 3, 0, 0).toISOString() });
+  assert.equal(backups.dueForDaily(), false, 'antes do horario nao esta devido');
+
+  clock = new Date(2026, 11, 6, 10, 0, 0).getTime(); // PC ligou as 10:00
+  assert.equal(backups.dueForDaily(), true, 'horario passou e o ultimo backup foi ontem');
+
+  backups.start();
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  backups.stop();
+  await store.flush();
+  assert.equal(store.list('backups').length, 1);
+  assert.equal(backups.dueForDaily(), false, 'nao repete no mesmo dia');
+});
+
+test('backup manual antes do horario nao impede o backup diario', async () => {
+  let clock = new Date(2026, 11, 6, 10, 0, 0).getTime();
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'so-backup-'));
+  const store = createStore({ dataDir });
+  const backups = createBackups({ store, now: () => clock });
+
+  store.updateSettings({ backupHour: 3, lastBackupAt: new Date(2026, 11, 6, 2, 0, 0).toISOString() });
   assert.equal(backups.dueForDaily(), true);
+
+  clock = new Date(2026, 11, 6, 4, 0, 0).getTime();
+  store.updateSettings({ lastBackupAt: new Date(2026, 11, 6, 3, 30, 0).toISOString() });
+  assert.equal(backups.dueForDaily(), false);
 });

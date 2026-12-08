@@ -31,6 +31,14 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+/** Data local (AAAA-MM-DD) — nunca usar toISOString, que converte para UTC. */
+export function localDateKey(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 /**
  * Store JSON local com:
  * - escrita atomica (arquivo temporario + fsync + rename);
@@ -287,7 +295,9 @@ export function createStore({ dataDir = DEFAULT_DATA_DIR } = {}) {
   function stats() {
     return {
       patients: db.patients.length,
-      appointmentsToday: db.appointments.filter((item) => item.start.slice(0, 10) === new Date().toISOString().slice(0, 10)).length,
+      appointmentsToday: db.appointments.filter(
+        (item) => localDateKey(item.start) === localDateKey(new Date()),
+      ).length,
       waitlist: db.waitlist.filter((item) => item.status === 'aguardando').length,
       recalls: db.recalls.filter((item) => item.status === 'pendente').length,
     };
