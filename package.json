@@ -10,7 +10,10 @@
     "dev": "node --watch server.js",
     "test": "node --test --test-concurrency=4 \"tests/*.test.mjs\"",
     "migrate": "node scripts/migrate.js",
-    "build:dist": "powershell -ExecutionPolicy Bypass -File ./build-dist.ps1"
+    "build:dist": "powershell -ExecutionPolicy Bypass -File ./build-dist.ps1",
+    "frontend:install": "npm --prefix frontend install",
+    "frontend:build": "npm --prefix frontend run build",
+    "frontend:start": "npm --prefix frontend start"
   },
   "engines": {
     "node": ">=20"
