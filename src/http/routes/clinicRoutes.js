@@ -198,7 +198,7 @@ function listProcedures(store, { q = '', includeInactive = false } = {}) {
     .sort((a, b) => String(a.name).localeCompare(String(b.name), 'pt-BR'));
 }
 
-export function registerClinicRoutes(app, { store, scheduling, auth }) {
+export function registerClinicRoutes(app, { store, scheduling, auth, followUp }) {
   const guard = requireSession(auth);
 
   /* ------------------------------ Pacientes ---------------------------- */
@@ -475,5 +475,149 @@ export function registerClinicRoutes(app, { store, scheduling, auth }) {
     } catch (error) {
       next(error);
     }
+  });
+
+  /* ------------------------------- Lembretes ---------------------------- */
+
+  app.get('/api/reminders', guard, (req, res, next) => {
+    try {
+      res.json({
+        reminders: followUp.listReminders({
+          withinHours: req.query.withinHours,
+          onlyDue: req.query.all !== 'true',
+        }),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/reminders/due', guard, (req, res, next) => {
+    try {
+      res.json({
+        reminders: followUp.listReminders({
+          withinHours: req.query.withinHours,
+          onlyDue: true,
+        }),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/appointments/:id/remind', guard, async (req, res, next) => {
+    try {
+      const result = await followUp.sendReminder(req.params.id, { hours: req.body?.hours });
+      res.json({ ok: true, ...result });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /* ---------------------------- Lista de espera -------------------------- */
+
+  app.get('/api/waitlist', guard, (req, res, next) => {
+    try {
+      res.json({
+        waitlist: followUp.listWaitlist({
+          status: req.query.status || 'all',
+          q: req.query.q || '',
+        }),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/waitlist', guard, (req, res, next) => {
+    try {
+      const body = req.body || {};
+      const patient = store.getById('patients', body.patientId);
+      if (!patient) return res.status(404).json({ error: 'Paciente nao encontrado.' });
+      const entry = store.create('waitlist', body);
+      res.status(201).json({ ok: true, entry: followUp.listWaitlist().find((item) => item.id === entry.id) || entry });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.put('/api/waitlist/:id', guard, (req, res, next) => {
+    try {
+      const entry = store.update('waitlist', req.params.id, req.body || {});
+      if (!entry) return res.status(404).json({ error: 'Entrada da lista de espera nao encontrada.' });
+      res.json({ ok: true, entry: followUp.listWaitlist().find((item) => item.id === entry.id) || entry });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.delete('/api/waitlist/:id', guard, (req, res) => {
+    const removed = store.remove('waitlist', req.params.id);
+    if (!removed) return res.status(404).json({ error: 'Entrada da lista de espera nao encontrada.' });
+    res.json({ ok: true });
+  });
+
+  app.post('/api/waitlist/:id/offer', guard, async (req, res, next) => {
+    try {
+      const result = await followUp.offerWaitlist(req.params.id, {
+        slot: req.body?.slot || '',
+        notify: Boolean(req.body?.notify),
+      });
+      res.json({ ok: true, ...result });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /* --------------------------------- Recall ----------------------------- */
+
+  app.get('/api/recalls', guard, (req, res, next) => {
+    try {
+      res.json({
+        recalls: followUp.listRecalls({
+          status: req.query.status || 'all',
+          q: req.query.q || '',
+        }),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/recalls/generate', guard, (req, res, next) => {
+    try {
+      const result = followUp.generateRecalls({ days: req.body?.days });
+      res.status(201).json({ ok: true, ...result });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/recalls', guard, (req, res, next) => {
+    try {
+      const body = req.body || {};
+      const patient = store.getById('patients', body.patientId);
+      if (!patient) return res.status(404).json({ error: 'Paciente nao encontrado.' });
+      const recall = store.create('recalls', body);
+      res.status(201).json({ ok: true, recall: followUp.listRecalls().find((item) => item.id === recall.id) || recall });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.put('/api/recalls/:id', guard, (req, res, next) => {
+    try {
+      const recall = store.update('recalls', req.params.id, req.body || {});
+      if (!recall) return res.status(404).json({ error: 'Recall nao encontrado.' });
+      res.json({ ok: true, recall: followUp.listRecalls().find((item) => item.id === recall.id) || recall });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.delete('/api/recalls/:id', guard, (req, res) => {
+    const removed = store.remove('recalls', req.params.id);
+    if (!removed) return res.status(404).json({ error: 'Recall nao encontrado.' });
+    res.json({ ok: true });
   });
 }

@@ -10,6 +10,7 @@ import { PlaceholderComponent } from './components/placeholder/placeholder.compo
 import { PatientsComponent } from './components/patients/patients.component';
 import { AgendaComponent } from './components/agenda/agenda.component';
 import { RecordsComponent } from './components/records/records.component';
+import { FollowUpComponent } from './components/followup/followup.component';
 
 @Component({
   selector: 'app-root',
@@ -23,6 +24,7 @@ import { RecordsComponent } from './components/records/records.component';
     PatientsComponent,
     AgendaComponent,
     RecordsComponent,
+    FollowUpComponent,
   ],
   template: `
   <div class="gate" *ngIf="state.locked">
@@ -79,6 +81,10 @@ import { RecordsComponent } from './components/records/records.component';
           <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>
           Prontuário
         </button>
+        <button class="nav-item" [class.active]="state.view==='followup'" (click)="navigate('followup')">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          Lembretes
+        </button>
         <button class="nav-item" [class.active]="state.view==='relatorios'" (click)="navigate('relatorios')">
           <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 4-6"/></svg>
           Relatórios
@@ -125,6 +131,9 @@ import { RecordsComponent } from './components/records/records.component';
         <div class="view" [class.active]="state.view === 'prontuario'">
           <app-records *ngIf="state.view==='prontuario'"></app-records>
         </div>
+        <div class="view" [class.active]="state.view === 'followup'">
+          <app-followup *ngIf="state.view==='followup'"></app-followup>
+        </div>
         <div class="view" [class.active]="state.view === 'relatorios'">
           <app-placeholder *ngIf="state.view==='relatorios'" view="relatorios"></app-placeholder>
         </div>
@@ -163,7 +172,7 @@ export class AppComponent implements OnInit {
     };
 
     const view = location.hash.replace('#', '') as ViewName;
-    if (['atendimento', 'agenda', 'pacientes', 'prontuario', 'relatorios', 'configuracoes'].includes(view)) {
+    if (['atendimento', 'agenda', 'pacientes', 'prontuario', 'followup', 'relatorios', 'configuracoes'].includes(view)) {
       this.state.view = view;
     }
 

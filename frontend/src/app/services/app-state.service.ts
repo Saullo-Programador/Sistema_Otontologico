@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-export type ViewName = 'atendimento' | 'agenda' | 'pacientes' | 'prontuario' | 'relatorios' | 'configuracoes';
+export type ViewName = 'atendimento' | 'agenda' | 'pacientes' | 'prontuario' | 'followup' | 'relatorios' | 'configuracoes';
 
 export interface AppStateData {
   settings: any;
@@ -26,6 +26,7 @@ export class AppStateService {
     agenda: ['Agenda', 'Consultas por dia, dentista e cadeira'],
     pacientes: ['Pacientes', 'Fichas e vínculo com o WhatsApp'],
     prontuario: ['Prontuário', 'Evolução e odontograma'],
+    followup: ['Lembretes', 'Lembretes, lista de espera e recall'],
     relatorios: ['Relatórios', 'Indicadores da clínica'],
     configuracoes: ['Configurações', 'Clínica, PIN, backup e auditoria'],
   };
