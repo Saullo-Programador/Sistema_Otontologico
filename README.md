@@ -18,6 +18,7 @@ npm install
 npm start
 ```
 
+O `npm start` instala as dependências do Angular (na primeira vez), gera o build do painel e sobe o servidor.
 Abra `http://127.0.0.1:3320`. No primeiro acesso o painel pede para criar um PIN de 4 a 6 dígitos.
 Depois disso, cada abertura exige o PIN e a sessão expira por inatividade (padrão 30 minutos, configurável).
 
@@ -56,8 +57,9 @@ Nunca versione `license.js`, `license.public.txt` ou chaves privadas.
 npm run build:dist
 ```
 
-Gera `dist/SistemaOdontologico/` e `dist/SistemaOdontologico-Portatil.zip` com `SistemaOdontologico.exe`,
-`engine/node.exe` e as dependências. O cliente só precisa extrair o ZIP e executar o `.exe`.
+Gera o build do painel Angular, `dist/SistemaOdontologico/` e `dist/SistemaOdontologico-Portatil.zip` com
+`SistemaOdontologico.exe`, `engine/node.exe`, o painel em `ui/` e as dependências. O cliente só precisa extrair
+o ZIP e executar o `.exe`.
 
 ## Estrutura
 
@@ -69,7 +71,7 @@ src/schema.js             schema v1 e validações
 src/auth.js               PIN local e sessões em memória
 src/backup.js             backup manual/diário e rotação
 src/http/                 rotas e middlewares
-public/                   painel em JavaScript vanilla modular
+frontend/                 painel Angular (build gerado em frontend/dist)
 launcher/Program.cs       launcher C# (bandeja do Windows)
 tests/                    node --test
 ```
