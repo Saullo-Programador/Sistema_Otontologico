@@ -7,11 +7,21 @@ import { AppStateService, ViewName } from './services/app-state.service';
 import { AtendimentoComponent } from './components/atendimento/atendimento.component';
 import { SettingsComponent } from './components/settings/settings.component';
 import { PlaceholderComponent } from './components/placeholder/placeholder.component';
+import { PatientsComponent } from './components/patients/patients.component';
+import { AgendaComponent } from './components/agenda/agenda.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule, AtendimentoComponent, SettingsComponent, PlaceholderComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    AtendimentoComponent,
+    SettingsComponent,
+    PlaceholderComponent,
+    PatientsComponent,
+    AgendaComponent,
+  ],
   template: `
   <div class="gate" *ngIf="state.locked">
     <form class="gate-card" (ngSubmit)="submitGate()" autocomplete="off">
@@ -105,10 +115,10 @@ import { PlaceholderComponent } from './components/placeholder/placeholder.compo
           <app-atendimento *ngIf="!state.locked"></app-atendimento>
         </div>
         <div class="view" [class.active]="state.view === 'agenda'">
-          <app-placeholder *ngIf="state.view==='agenda'" view="agenda"></app-placeholder>
+          <app-agenda *ngIf="state.view==='agenda'"></app-agenda>
         </div>
         <div class="view" [class.active]="state.view === 'pacientes'">
-          <app-placeholder *ngIf="state.view==='pacientes'" view="pacientes"></app-placeholder>
+          <app-patients *ngIf="state.view==='pacientes'"></app-patients>
         </div>
         <div class="view" [class.active]="state.view === 'prontuario'">
           <app-placeholder *ngIf="state.view==='prontuario'" view="prontuario"></app-placeholder>
@@ -183,6 +193,7 @@ export class AppComponent implements OnInit {
   navigate(view: ViewName): void {
     this.state.view = view;
     location.hash = view;
+    this.loadState().catch(() => {});
     this.resetIdle();
   }
 
