@@ -132,6 +132,15 @@ export function registerApiRoutes(app, deps) {
     }
   });
 
+  app.post('/api/backup/restore', guard, async (req, res, next) => {
+    try {
+      const restored = await backups.restore(req.body?.file);
+      res.json({ ok: true, restored, stats: store.stats() });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   /* ----------------------------- WhatsApp ----------------------------- */
 
   app.get('/api/whatsapp/status', guard, (req, res) => {

@@ -92,7 +92,7 @@ import { AppStateService } from '../../services/app-state.service';
 
   <div class="card">
     <h2>Backup</h2>
-    <p class="hint" style="margin-bottom:14px">Cópia do banco em <code>data/backups/</code>. O backup diário roda sozinho e a rotação mantém {{ s.backupKeepDays ?? 7 }} dias.</p>
+    <p class="hint" style="margin-bottom:14px">Cópia do banco em <code>data/backups/</code>. O backup diário roda sozinho e a rotação mantém {{ s.backupKeepDays ?? 7 }} dias. Restaurar substitui o banco atual: um backup de segurança é criado antes.</p>
     <div class="form-actions">
       <button type="button" class="btn" (click)="runBackup()" [disabled]="backupBusy">Backup agora</button>
       <span class="hint">{{ backupStatus }}</span>
@@ -100,13 +100,16 @@ import { AppStateService } from '../../services/app-state.service';
     <div style="margin-top:14px">
       <p class="empty" *ngIf="!backups.length">Nenhum backup ainda. O primeiro roda no horário configurado ou pelo botão acima.</p>
       <table class="table" *ngIf="backups.length">
-        <thead><tr><th>Arquivo</th><th>Tipo</th><th>Tamanho</th><th>Data</th></tr></thead>
+        <thead><tr><th>Arquivo</th><th>Tipo</th><th>Tamanho</th><th>Data</th><th></th></tr></thead>
         <tbody>
           <tr *ngFor="let b of backups">
             <td>{{ b.file }}</td>
-            <td>{{ b.kind === 'manual' ? 'Manual' : 'Automático' }}</td>
+            <td>{{ backupKind(b.kind) }}</td>
             <td>{{ (Number(b.size) / 1024).toFixed(1) }} KB</td>
             <td>{{ fmtDate(b.createdAt) }}</td>
+            <td class="table-actions">
+              <button type="button" class="btn" [disabled]="backupBusy" (click)="restoreBackup(b)">Restaurar</button>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -260,6 +263,35 @@ export class SettingsComponent implements OnInit {
       this.showToast('Backup criado.');
       const list = await this.api.get<any>('/api/backups');
       this.backups = list.backups || [];
+    } catch (error: any) {
+      this.backupStatus = '';
+      this.showToast(error.message, 'error');
+    } finally {
+      this.backupBusy = false;
+    }
+  }
+
+  backupKind(kind: string): string {
+    if (kind === 'manual') return 'Manual';
+    if (kind === 'pre-restauracao') return 'Pré-restauração';
+    return 'Automático';
+  }
+
+  async restoreBackup(backup: any): Promise<void> {
+    const confirmed = window.confirm(
+      `Restaurar o banco a partir de ${backup.file}?\n\n` +
+        'O estado atual será substituído. Um backup de segurança é criado antes da restauração.',
+    );
+    if (!confirmed) return;
+    this.backupBusy = true;
+    this.backupStatus = 'Restaurando…';
+    try {
+      const result = await this.api.post<any>('/api/backup/restore', { file: backup.file });
+      this.backupStatus = `Banco restaurado de ${result.restored.file}. Backup de segurança: ${result.restored.safetyBackup}.`;
+      this.showToast('Banco restaurado.');
+      const list = await this.api.get<any>('/api/backups');
+      this.backups = list.backups || [];
+      this.saved.emit();
     } catch (error: any) {
       this.backupStatus = '';
       this.showToast(error.message, 'error');

@@ -14,6 +14,12 @@ function stamp(date) {
   ].join('');
 }
 
+const BACKUP_FILE_RE = /^db-\d{8}-\d{6}\.json$/;
+
+function httpError(message, status = 422) {
+  return Object.assign(new Error(message), { status });
+}
+
 /**
  * Backup do banco local:
  * - manual (botao do painel) e automatico (uma vez por dia, no horario configurado);
@@ -62,8 +68,17 @@ export function createBackups({ store, now = () => Date.now() } = {}) {
     try {
       await store.flush();
       fs.mkdirSync(store.backupsDir, { recursive: true });
-      const file = `db-${stamp(new Date(now()))}.json`;
-      const target = path.join(store.backupsDir, file);
+      // Nunca sobrescreve um backup existente (duas copias no mesmo segundo).
+      let date = new Date(now());
+      let file = `db-${stamp(date)}.json`;
+      let target = path.join(store.backupsDir, file);
+      let guard = 0;
+      while (fs.existsSync(target) && guard < 120) {
+        guard += 1;
+        date = new Date(date.getTime() + 1000);
+        file = `db-${stamp(date)}.json`;
+        target = path.join(store.backupsDir, file);
+      }
       fs.copyFileSync(store.dbFile, target);
       const size = fs.statSync(target).size;
       store.create('backups', { file, size, kind }, { actor: 'sistema' });
@@ -116,5 +131,61 @@ export function createBackups({ store, now = () => Date.now() } = {}) {
     timer = null;
   }
 
-  return { run, prune, start, stop, listFiles, dueForDaily };
+  /**
+   * Restaura o banco a partir de um arquivo de backup.
+   * - so aceita o padrao `db-AAAAMMDD-HHmmss.json` (sem caminho);
+   * - valida JSON e o formato minimo (objeto de settings);
+   * - cria um backup de seguranca antes de sobrescrever o banco atual;
+   * - re-registra o backup de seguranca no banco restaurado.
+   */
+  async function restore(file) {
+    const name = String(file || '').trim();
+    if (!BACKUP_FILE_RE.test(name)) {
+      throw httpError('Arquivo de backup invalido.', 422);
+    }
+
+    const source = path.join(store.backupsDir, name);
+    if (!fs.existsSync(source)) {
+      throw httpError('Backup nao encontrado.', 404);
+    }
+
+    let parsed;
+    try {
+      parsed = JSON.parse(fs.readFileSync(source, 'utf8'));
+    } catch {
+      throw httpError('Nao foi possivel ler o backup: arquivo invalido.', 422);
+    }
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      Array.isArray(parsed) ||
+      !parsed.settings ||
+      typeof parsed.settings !== 'object'
+    ) {
+      throw httpError('O arquivo nao parece ser um backup valido.', 422);
+    }
+
+    const safety = await run('manual');
+    if (!safety) {
+      throw httpError('Ja existe um backup em andamento. Tente novamente.', 409);
+    }
+
+    const result = store.replaceDatabase(parsed, { actor: 'painel', details: name });
+    // A lista de backups do banco restaurado e anterior ao backup de seguranca.
+    store.create(
+      'backups',
+      { file: safety.file, size: safety.size, kind: 'manual' },
+      { actor: 'sistema' },
+    );
+    await store.flush();
+    prune();
+    return {
+      file: name,
+      safetyBackup: safety.file,
+      version: result.version,
+      counts: result.counts,
+    };
+  }
+
+  return { run, restore, prune, start, stop, listFiles, dueForDaily };
 }

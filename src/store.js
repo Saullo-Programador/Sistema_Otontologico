@@ -291,6 +291,26 @@ export function createStore({ dataDir = DEFAULT_DATA_DIR } = {}) {
 
   /* ---------------------------- auxiliares ---------------------------- */
 
+  /**
+   * Substitui o banco inteiro por um backup restaurado.
+   * O PIN atual e preservado para nao trocar a credencial do painel junto com
+   * os dados. A operacao fica registrada na auditoria do banco restaurado.
+   */
+  function replaceDatabase(parsed, { actor = 'painel', details = '' } = {}) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new ValidationError('Backup invalido: conteudo nao reconhecido.', 'backup');
+    }
+    const next = hydrate(parsed);
+    if (db.settings?.pin) next.settings.pin = clone(db.settings.pin);
+    db = next;
+    audit('restaurar_backup', { entity: 'settings', actor, details });
+    scheduleSave();
+    const counts = {};
+    for (const collection of COLLECTIONS) counts[collection] = db[collection].length;
+    counts.odontogram = Object.keys(db.odontogram).length;
+    return { version: db.version, counts };
+  }
+
   function assertCollection(collection) {
     if (!COLLECTIONS.includes(collection) && collection !== 'odontogram') {
       throw new ValidationError(`Colecao desconhecida: ${collection}`);
@@ -333,6 +353,7 @@ export function createStore({ dataDir = DEFAULT_DATA_DIR } = {}) {
     listAudit,
     getOdontogram,
     setToothState,
+    replaceDatabase,
     stats,
     flush,
     whenIdle,
