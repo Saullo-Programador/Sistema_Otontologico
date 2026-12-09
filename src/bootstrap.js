@@ -13,6 +13,7 @@ import { createConversations } from './services/conversations.js';
 import { createAiRecovery } from './services/aiRecovery.js';
 import { createAttendance } from './services/attendance.js';
 import { createFollowUp } from './services/followUp.js';
+import { createReports } from './services/reports.js';
 import { createAiAgent } from './ai/agent.js';
 import { WhatsAppService } from './whatsapp.js';
 
@@ -57,6 +58,7 @@ export function createBootstrap({
   const auth = createAuth({ store });
   const backups = createBackups({ store });
   const scheduling = createScheduling({ store });
+  const reports = createReports({ store });
 
   let broadcast = () => {};
 
@@ -129,7 +131,7 @@ export function createBootstrap({
 
   const app = createApp({
     publicDir,
-    deps: { store, auth, backups, scheduling, conversations, whatsapp, aiAgent, aiRecovery, attendance, followUp },
+    deps: { store, auth, backups, scheduling, conversations, whatsapp, aiAgent, aiRecovery, attendance, followUp, reports },
   });
   const server = http.createServer(app);
   const io = new SocketServer(server, { serveClient: true });
@@ -221,6 +223,7 @@ export function createBootstrap({
     aiRecovery,
     attendance,
     followUp,
+    reports,
     port: PORT,
     host: HOST,
   };

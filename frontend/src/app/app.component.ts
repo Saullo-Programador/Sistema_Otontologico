@@ -11,6 +11,7 @@ import { PatientsComponent } from './components/patients/patients.component';
 import { AgendaComponent } from './components/agenda/agenda.component';
 import { RecordsComponent } from './components/records/records.component';
 import { FollowUpComponent } from './components/followup/followup.component';
+import { ReportsComponent } from './components/reports/reports.component';
 
 @Component({
   selector: 'app-root',
@@ -25,6 +26,7 @@ import { FollowUpComponent } from './components/followup/followup.component';
     AgendaComponent,
     RecordsComponent,
     FollowUpComponent,
+    ReportsComponent,
   ],
   template: `
   <div class="gate" *ngIf="state.locked">
@@ -135,7 +137,7 @@ import { FollowUpComponent } from './components/followup/followup.component';
           <app-followup *ngIf="state.view==='followup'"></app-followup>
         </div>
         <div class="view" [class.active]="state.view === 'relatorios'">
-          <app-placeholder *ngIf="state.view==='relatorios'" view="relatorios"></app-placeholder>
+          <app-reports *ngIf="state.view==='relatorios'"></app-reports>
         </div>
         <div class="view" [class.active]="state.view === 'configuracoes'">
           <app-settings *ngIf="state.view==='configuracoes'" (saved)="onSettingsSaved()"></app-settings>

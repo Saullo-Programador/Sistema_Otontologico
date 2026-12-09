@@ -1162,6 +1162,68 @@ p {
   gap: 8px;
 }
 
+/* ---------- relatorios ---------- */
+.field.compact {
+  margin-bottom: 0;
+  gap: 4px;
+}
+
+.field.compact input {
+  padding: 7px 9px;
+}
+
+.table .right {
+  text-align: right;
+}
+
+.chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 8px 2px 0;
+  min-height: 140px;
+}
+
+.chart-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 22px;
+  flex: 1;
+}
+
+.chart-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  height: 110px;
+  width: 100%;
+}
+
+.chart-bar {
+  width: 8px;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  display: block;
+}
+
+.chart-bar.total {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.chart-bar.attended {
+  background: var(--accent);
+}
+
+.chart-label {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 @media (max-width: 1000px) {
   .grid.cols-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
