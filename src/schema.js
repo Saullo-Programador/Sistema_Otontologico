@@ -264,7 +264,11 @@ export function validateRecord(collection, input) {
       return {
         file: requireText(data.file, 'arquivo', { max: 200 }),
         size: Math.max(0, Number(data.size) || 0),
-        kind: ensureInList(data.kind || 'automatico', ['automatico', 'manual'], 'tipo'),
+        kind: ensureInList(
+          data.kind || 'automatico',
+          ['automatico', 'manual', 'pre-restauracao'],
+          'tipo',
+        ),
       };
     case 'aiRecovery': {
       const text = optionalText(data.text, 8000);
