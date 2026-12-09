@@ -12,6 +12,7 @@ import { createScheduling } from './services/scheduling.js';
 import { createConversations } from './services/conversations.js';
 import { createAiRecovery } from './services/aiRecovery.js';
 import { createAttendance } from './services/attendance.js';
+import { createFollowUp } from './services/followUp.js';
 import { createAiAgent } from './ai/agent.js';
 import { WhatsAppService } from './whatsapp.js';
 
@@ -47,6 +48,7 @@ export function createBootstrap({
   autoConnect = true,
   recoveryIntervalMs = 60 * 1000,
   autoBackup = true,
+  followUpIntervalMs = 5 * 60 * 1000,
 } = {}) {
   const PORT = port ?? (Number(process.env.PORT) || DEFAULT_PORT);
   const HOST = host || process.env.HOST || '127.0.0.1';
@@ -118,9 +120,16 @@ export function createBootstrap({
     });
   }
 
+  const followUp = createFollowUp({
+    store,
+    conversations,
+    whatsapp: () => whatsapp,
+    onNotice: (notice) => broadcast('followup:notice', notice),
+  });
+
   const app = createApp({
     publicDir,
-    deps: { store, auth, backups, scheduling, conversations, whatsapp, aiAgent, aiRecovery, attendance },
+    deps: { store, auth, backups, scheduling, conversations, whatsapp, aiAgent, aiRecovery, attendance, followUp },
   });
   const server = http.createServer(app);
   const io = new SocketServer(server, { serveClient: true });
@@ -149,6 +158,7 @@ export function createBootstrap({
     console.log(`\n[server] Encerrando (${signal})...`);
     backups.stop();
     aiRecovery.stop();
+    followUp.stop();
     if (whatsapp) {
       try {
         await whatsapp.disconnect();
@@ -182,6 +192,7 @@ export function createBootstrap({
       console.log('');
       if (autoBackup) backups.start();
       aiRecovery.start();
+      followUp.start(followUpIntervalMs);
       if (whatsapp && autoConnect) {
         whatsapp.connect().catch((error) => {
           console.error('[WhatsApp] Falha ao iniciar a conexao:', error.message);
@@ -209,6 +220,7 @@ export function createBootstrap({
     aiAgent,
     aiRecovery,
     attendance,
+    followUp,
     port: PORT,
     host: HOST,
   };
