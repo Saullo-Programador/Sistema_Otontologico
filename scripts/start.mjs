@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const frontendDir = path.join(root, 'frontend');
-const frontendNodeModules = path.join(frontendDir, 'node_modules');
+const frontendBuilder = path.join(frontendDir, 'node_modules', '@angular-devkit', 'build-angular', 'package.json');
 const frontendDistIndex = path.join(frontendDir, 'dist', 'sistema-odontologico-frontend', 'browser', 'index.html');
 
 function run(command, args, cwd) {
@@ -21,9 +21,15 @@ function run(command, args, cwd) {
 
 const npmCmd = 'npm';
 
-if (!existsSync(frontendNodeModules)) {
-  console.log('[start] Instalando dependencias do frontend...');
+if (!existsSync(frontendBuilder)) {
+  console.log('[start] Dependencias do frontend ausentes ou incompletas. Instalando...');
   run(npmCmd, ['--prefix', 'frontend', 'install', '--no-audit', '--no-fund'], root);
+
+  if (!existsSync(frontendBuilder)) {
+    console.error('[start] Nao foi possivel instalar as dependencias do frontend.');
+    console.error('[start] Remova a pasta frontend/node_modules e execute "npm start" novamente.');
+    process.exit(1);
+  }
 }
 
 console.log('[start] Gerando build do frontend Angular...');
