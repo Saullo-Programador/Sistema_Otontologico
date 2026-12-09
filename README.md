@@ -35,6 +35,18 @@ npm test
 - Backups: `data/backups/db-AAAAMMDD-HHmmss.json`, com rotação de 7 dias.
 - O backup automático roda uma vez por dia no horário configurado (padrão 03:00).
 - O botão **Backup agora** em Configurações gera uma cópia manual na hora.
+- Em Configurações > Backup, o botão **Restaurar** substitui o banco pelo arquivo escolhido.
+  Antes da troca, o sistema cria automaticamente um backup de segurança (`pre-restauracao`).
+  O PIN atual do painel é preservado, mesmo que o backup seja de antes de uma troca de PIN.
+
+## Segurança
+
+- O servidor escuta apenas em `127.0.0.1`; não há acesso pela rede.
+- O painel exige PIN (4 a 6 dígitos, hash scrypt) e a sessão expira por inatividade.
+- Cookie de sessão `HttpOnly` + `SameSite=Strict`; o Socket.IO exige a mesma sessão e origem do painel.
+- Respostas do painel enviam CSP, `X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy` e `Permissions-Policy`; as rotas `/api` não entram em cache.
+- A restauração só aceita nomes de backup no padrão `db-AAAAMMDD-HHmmss.json` dentro de `data/backups/`.
 
 ## Migração
 
@@ -69,8 +81,8 @@ src/bootstrap.js          monta store, auth, backup, Express e Socket.IO
 src/store.js              banco JSON com escrita atômica e fila única
 src/schema.js             schema v1 e validações
 src/auth.js               PIN local e sessões em memória
-src/backup.js             backup manual/diário e rotação
-src/http/                 rotas e middlewares
+src/backup.js             backup manual/diário, rotação e restauração
+src/http/                 rotas, sessão e cabeçalhos de segurança
 frontend/                 painel Angular (build gerado em frontend/dist)
 launcher/Program.cs       launcher C# (bandeja do Windows)
 tests/                    node --test
@@ -78,10 +90,10 @@ tests/                    node --test
 
 ## Fases
 
-- F1: fundação (store, servidor, painel, PIN, backup, launcher) — esta entrega.
-- F2: WhatsApp e atendimento automático.
-- F3: pacientes e agenda.
-- F4: prontuário e odontograma.
-- F5: lembretes, lista de espera e recall.
-- F6: relatórios e indicadores.
-- F7: segurança, restauração e pacote final.
+- F1: fundação (store, servidor, painel, PIN, backup, launcher) — concluída.
+- F2: WhatsApp e atendimento automático — concluída.
+- F3: pacientes e agenda — concluída.
+- F4: prontuário e odontograma — concluída.
+- F5: lembretes, lista de espera e recall — concluída.
+- F6: relatórios e indicadores — concluída.
+- F7: segurança, restauração e pacote final — concluída.

@@ -288,10 +288,10 @@ export class SettingsComponent implements OnInit {
     try {
       const result = await this.api.post<any>('/api/backup/restore', { file: backup.file });
       this.backupStatus = `Banco restaurado de ${result.restored.file}. Backup de segurança: ${result.restored.safetyBackup}.`;
-      this.showToast('Banco restaurado.');
       const list = await this.api.get<any>('/api/backups');
       this.backups = list.backups || [];
-      this.saved.emit();
+      // Recarrega o painel para todas as telas usarem o banco restaurado.
+      window.setTimeout(() => window.location.reload(), 800);
     } catch (error: any) {
       this.backupStatus = '';
       this.showToast(error.message, 'error');

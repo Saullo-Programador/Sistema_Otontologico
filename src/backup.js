@@ -45,10 +45,13 @@ export function createBackups({ store, now = () => Date.now() } = {}) {
     }
   }
 
-  function prune() {
+  /** Rotacao por idade. `keep` preserva arquivos usados agora (ex.: restauracao). */
+  function prune({ keep = [] } = {}) {
+    const keepSet = new Set(keep);
     const cutoff = now() - keepDays() * 24 * 60 * 60 * 1000;
     let removed = 0;
     for (const name of listFiles()) {
+      if (keepSet.has(name)) continue;
       const file = path.join(store.backupsDir, name);
       try {
         if (fs.statSync(file).mtimeMs < cutoff) {
@@ -159,13 +162,16 @@ export function createBackups({ store, now = () => Date.now() } = {}) {
       !parsed ||
       typeof parsed !== 'object' ||
       Array.isArray(parsed) ||
+      !Number.isInteger(parsed.version) ||
       !parsed.settings ||
-      typeof parsed.settings !== 'object'
+      typeof parsed.settings !== 'object' ||
+      Array.isArray(parsed.settings) ||
+      !Array.isArray(parsed.patients)
     ) {
       throw httpError('O arquivo nao parece ser um backup valido.', 422);
     }
 
-    const safety = await run('manual');
+    const safety = await run('pre-restauracao');
     if (!safety) {
       throw httpError('Ja existe um backup em andamento. Tente novamente.', 409);
     }
@@ -174,11 +180,12 @@ export function createBackups({ store, now = () => Date.now() } = {}) {
     // A lista de backups do banco restaurado e anterior ao backup de seguranca.
     store.create(
       'backups',
-      { file: safety.file, size: safety.size, kind: 'manual' },
+      { file: safety.file, size: safety.size, kind: 'pre-restauracao' },
       { actor: 'sistema' },
     );
     await store.flush();
-    prune();
+    // Mantem o arquivo restaurado mesmo que ele ja esteja fora da retencao.
+    prune({ keep: [name] });
     return {
       file: name,
       safetyBackup: safety.file,

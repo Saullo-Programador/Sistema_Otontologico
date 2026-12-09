@@ -38,6 +38,12 @@ export function createApp({ publicDir, deps }) {
   app.use(securityHeaders);
   app.use(express.json({ limit: '1mb' }));
 
+  // Respostas da API contem dados de pacientes e nunca devem ficar em cache.
+  app.use('/api', (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
   app.get('/api/health', (req, res) => {
     res.json({ ok: true, app: 'sistema-odontologico', uptime: Math.round(process.uptime()) });
   });
