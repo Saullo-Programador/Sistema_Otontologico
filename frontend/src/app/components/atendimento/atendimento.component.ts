@@ -5,14 +5,6 @@ import { ApiService } from '../../services/api.service';
 import { AppStateService } from '../../services/app-state.service';
 import { SocketService } from '../../services/socket.service';
 
-const STATUS_LABEL: Record<string, string> = {
-  disconnected: 'Desconectado',
-  connecting: 'Conectando…',
-  qr: 'Aguardando leitura do QR Code',
-  connected: 'Conectado',
-  disabled: 'WhatsApp desativado neste servidor',
-};
-
 @Component({
   selector: 'app-atendimento',
   standalone: true,
@@ -23,24 +15,6 @@ const STATUS_LABEL: Record<string, string> = {
       <div class="stat"><div class="stat-label">Consultas hoje</div><div class="stat-value">{{ stats.appointmentsToday ?? '—' }}</div></div>
       <div class="stat"><div class="stat-label">Conversas abertas</div><div class="stat-value">{{ conversationsStats.conversations ?? stats.conversations ?? '—' }}</div></div>
       <div class="stat"><div class="stat-label">Aguardando humano</div><div class="stat-value">{{ conversationsStats.waitingHuman ?? 0 }}</div></div>
-    </div>
-
-    <div class="card wa-card">
-      <div class="wa-head">
-        <div>
-          <h2>WhatsApp <span class="dot" [class.ok]="wa.status==='connected'" [class.bad]="wa.status && wa.status!=='connected' && wa.status!=='qr' && wa.status!=='connecting'"></span></h2>
-          <p class="hint">{{ waStatusText }}</p>
-        </div>
-        <div class="wa-actions">
-          <button class="btn" type="button" (click)="connectWhatsApp()" [disabled]="waConnecting" *ngIf="wa.status !== 'connected' && wa.status !== 'qr' && wa.status !== 'connecting'">Conectar</button>
-          <button class="btn danger" type="button" (click)="logoutWhatsApp()" *ngIf="wa.status === 'connected'">Desconectar número</button>
-        </div>
-      </div>
-      <div class="wa-qr" *ngIf="wa.status === 'qr' && wa.qr">
-        <img [src]="wa.qr" alt="QR Code para conectar o WhatsApp" />
-        <p class="hint">No celular da clínica: WhatsApp → Aparelhos conectados → Conectar aparelho.</p>
-      </div>
-      <p class="hint" *ngIf="wa.error">{{ wa.error }}</p>
     </div>
 
     <div class="card ai-card" *ngIf="showAiCard">
@@ -61,7 +35,7 @@ const STATUS_LABEL: Record<string, string> = {
         </div>
         <div class="conv-list">
           <p class="empty" *ngIf="loadingConversations">Carregando conversas…</p>
-          <p class="empty" *ngIf="!loadingConversations && !conversations.length">{{ filter ? 'Nenhuma conversa encontrada.' : 'Nenhuma conversa ainda. Conecte o WhatsApp para começar.' }}</p>
+          <p class="empty" *ngIf="!loadingConversations && !conversations.length">{{ filter ? 'Nenhuma conversa encontrada.' : 'Nenhuma conversa ainda. Conecte o WhatsApp em Configurações para começar.' }}</p>
           <button class="conv-item" *ngFor="let item of conversations" [class.active]="item.id === selectedId" (click)="openConversation(item.id)" type="button">
             <span class="conv-avatar">{{ (item.patientName || item.name || item.phone || '?').slice(0,1).toUpperCase() }}</span>
             <span class="conv-body">
@@ -120,12 +94,10 @@ export class AtendimentoComponent implements OnInit, OnDestroy {
   messages: any[] = [];
   filter = '';
   draft = '';
-  wa: any = { status: 'disconnected', qr: null, me: null, error: null };
   ai: any = { configured: false, providers: [] };
   recoveryPending = 0;
   loadingConversations = true;
   sending = false;
-  waConnecting = false;
   private filterTimer: any;
   private refreshTimer: any;
   private socketBound = false;
@@ -144,13 +116,6 @@ export class AtendimentoComponent implements OnInit, OnDestroy {
     // listeners are on singleton socket; leave them (component stays mounted in our shell)
     clearTimeout(this.filterTimer);
     clearTimeout(this.refreshTimer);
-  }
-
-  get waStatusText(): string {
-    const state = this.wa.status || 'disconnected';
-    const me = this.wa.me?.name || this.wa.me?.number;
-    if (state === 'connected') return `${STATUS_LABEL[state]}${me ? ` como ${me}` : ''}. A IA responde automaticamente.`;
-    return STATUS_LABEL[state] || state;
   }
 
   get showAiCard(): boolean {
@@ -174,32 +139,26 @@ export class AtendimentoComponent implements OnInit, OnDestroy {
     // If socket not yet created, wait a tick (AppComponent connects it)
     this.socketBound = true;
     const s = this.socket.instance;
-    s.on('whatsapp:status', (status: any) => { this.wa = status || this.wa; });
-    s.on('whatsapp:qr', ({ qr }: any) => { this.wa = { ...this.wa, status: 'qr', qr }; });
     s.on('conversations:changed', () => this.scheduleRefresh());
     s.on('conversations:stats', (stats: any) => { this.conversationsStats = stats; this.state.conversations = stats; });
     s.on('stats', (stats: any) => { this.stats = stats; this.state.stats = stats; });
     s.on('ai:notice', (notice: any) => { this.showToast(notice?.message || 'Aviso da IA.', notice?.type === 'ai_error' ? 'error' : 'ok'); this.refreshAi(); });
-    s.on('disconnect', () => { this.wa = { ...this.wa, status: 'connecting', error: 'Reconectando ao servidor local…' }; });
   }
 
   async refreshAll(): Promise<void> {
     // ensure socket listeners bound after connect
     setTimeout(() => this.ensureSocketBound(), 0);
-    await Promise.allSettled([this.refreshStats(), this.refreshAi(), this.loadConversations(), this.refreshWhatsApp()]);
+    await Promise.allSettled([this.refreshStats(), this.refreshAi(), this.loadConversations()]);
   }
 
   ensureSocketBound(): void {
     if (!this.socketBound && this.socket.instance) {
       this.socketBound = true;
       const s = this.socket.instance;
-      s.on('whatsapp:status', (status: any) => { this.wa = status || this.wa; });
-      s.on('whatsapp:qr', ({ qr }: any) => { this.wa = { ...this.wa, status: 'qr', qr }; });
       s.on('conversations:changed', () => this.scheduleRefresh());
       s.on('conversations:stats', (stats: any) => { this.conversationsStats = stats; this.state.conversations = stats; });
       s.on('stats', (stats: any) => { this.stats = stats; this.state.stats = stats; });
       s.on('ai:notice', (notice: any) => { this.showToast(notice?.message || 'Aviso da IA.', notice?.type === 'ai_error' ? 'error' : 'ok'); this.refreshAi(); });
-      s.on('disconnect', () => { this.wa = { ...this.wa, status: 'connecting', error: 'Reconectando ao servidor local…' }; });
     } else if (!this.socket.instance) {
       setTimeout(() => this.ensureSocketBound(), 300);
     }
@@ -226,21 +185,11 @@ export class AtendimentoComponent implements OnInit, OnDestroy {
     } catch { /* noop */ }
   }
 
-  async refreshWhatsApp(): Promise<void> {
-    try {
-      const data = await this.api.get<any>('/api/whatsapp/status');
-      this.wa = data.whatsapp || this.wa;
-    } catch {
-      this.wa = { status: 'disabled', error: 'Não foi possível consultar o WhatsApp.' };
-    }
-  }
-
   async refreshAi(): Promise<void> {
     try {
       const data = await this.api.get<any>('/api/attendance/status');
       this.ai = data.ai || this.ai;
       this.recoveryPending = Number(data.recovery || 0);
-      if (data.whatsapp) this.wa = data.whatsapp;
     } catch { /* noop */ }
   }
 
@@ -281,30 +230,6 @@ export class AtendimentoComponent implements OnInit, OnDestroy {
       else this.scrollToBottomIfNear();
     } catch (error: any) {
       if (!quiet) this.showToast(error.message, 'error');
-    }
-  }
-
-  async connectWhatsApp(): Promise<void> {
-    this.waConnecting = true;
-    try {
-      const data = await this.api.post<any>('/api/whatsapp/connect');
-      this.wa = data.whatsapp || this.wa;
-      this.showToast('Conexão iniciada. Leia o QR Code com o celular da clínica.');
-    } catch (error: any) {
-      this.showToast(error.message, 'error');
-    } finally {
-      this.waConnecting = false;
-    }
-  }
-
-  async logoutWhatsApp(): Promise<void> {
-    if (!window.confirm('Desconectar o número do WhatsApp? Será preciso ler o QR Code de novo.')) return;
-    try {
-      const data = await this.api.post<any>('/api/whatsapp/logout');
-      this.wa = data.whatsapp || this.wa;
-      this.showToast('WhatsApp desconectado.');
-    } catch (error: any) {
-      this.showToast(error.message, 'error');
     }
   }
 

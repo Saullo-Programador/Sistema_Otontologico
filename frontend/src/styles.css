@@ -8,9 +8,9 @@
   --line-2: #2a3a5a;
   --text: #e8edf7;
   --muted: #8b9ab5;
-  --accent: #34d399;
-  --accent-ink: #04210f;
-  --accent-soft: rgba(52, 211, 153, 0.12);
+  --accent: #d33434;
+  --accent-ink: #210404;
+  --accent-soft: rgba(211, 52, 52, 0.12);
   --blue: #60a5fa;
   --amber: #fbbf24;
   --red: #f87171;
@@ -30,9 +30,9 @@
   --line-2: #c6d2e3;
   --text: #182033;
   --muted: #5c6a83;
-  --accent: #0f9f6e;
+  --accent: #9f0f0f;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(15, 159, 110, 0.12);
+  --accent-soft: rgba(159, 15, 15, 0.12);
   --blue: #2563eb;
   --amber: #b45309;
   --red: #dc2626;
@@ -120,8 +120,8 @@ p {
   border-radius: 11px;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, var(--accent), #0ea5a4);
-  color: var(--accent-ink);
+  background: linear-gradient(135deg, var(--accent), #a50e0e);
+  color: #ffffff;
 }
 
 .brand-text {

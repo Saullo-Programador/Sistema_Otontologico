@@ -1,14 +1,40 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, OnDestroy, OnInit, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../services/api.service';
 import { AppStateService } from '../../services/app-state.service';
+import { SocketService } from '../../services/socket.service';
+
+const STATUS_LABEL: Record<string, string> = {
+  disconnected: 'Desconectado',
+  connecting: 'Conectando…',
+  qr: 'Aguardando leitura do QR Code',
+  connected: 'Conectado',
+  disabled: 'WhatsApp desativado neste servidor',
+};
 
 @Component({
   selector: 'app-settings',
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
+  <div class="card wa-card">
+    <div class="wa-head">
+      <div>
+        <h2>WhatsApp <span class="dot" [class.ok]="wa.status==='connected'" [class.bad]="wa.status && wa.status!=='connected' && wa.status!=='qr' && wa.status!=='connecting'"></span></h2>
+        <p class="hint">{{ waStatusText }}</p>
+      </div>
+      <div class="wa-actions">
+        <button class="btn" type="button" (click)="connectWhatsApp()" [disabled]="waConnecting" *ngIf="wa.status !== 'connected' && wa.status !== 'qr' && wa.status !== 'connecting'">Conectar</button>
+        <button class="btn danger" type="button" (click)="logoutWhatsApp()" *ngIf="wa.status === 'connected'">Desconectar número</button>
+      </div>
+    </div>
+    <div class="wa-qr" *ngIf="wa.status === 'qr' && wa.qr">
+      <img [src]="wa.qr" alt="QR Code para conectar o WhatsApp" />
+      <p class="hint">No celular da clínica: WhatsApp → Aparelhos conectados → Conectar aparelho.</p>
+    </div>
+    <p class="hint" *ngIf="wa.error">{{ wa.error }}</p>
+  </div>
   <div class="card">
     <h2>Dados da clínica</h2>
     <p class="hint" style="margin-bottom:14px">Aparecem no painel, no prontuário e nas mensagens.</p>
@@ -148,8 +174,10 @@ import { AppStateService } from '../../services/app-state.service';
   </div>
   `,
 })
-export class SettingsComponent implements OnInit {
+export class SettingsComponent implements OnInit, OnDestroy {
   @Output() saved = new EventEmitter<void>();
+  wa: any = { status: 'disconnected', qr: null, me: null, error: null };
+  waConnecting = false;
   s: any = {};
   form: any = {};
   backups: any[] = [];
@@ -161,8 +189,12 @@ export class SettingsComponent implements OnInit {
   backupStatus = '';
   pinForm = { currentPin: '', newPin: '', confirmPin: '' };
   Number = Number;
+  private socketBound = false;
+  private socketRef: any = null;
+  private socketRetry: any;
+  private waHandlers: Record<string, (...args: any[]) => void> = {};
 
-  constructor(private api: ApiService, private state: AppStateService) {}
+  constructor(private api: ApiService, private state: AppStateService, private socket: SocketService) {}
 
   ngOnInit(): void {
     this.s = this.state.settings || {};
@@ -195,6 +227,20 @@ export class SettingsComponent implements OnInit {
       transferMessage: this.s.transferMessage || '',
     };
     this.loadAudit();
+    this.refreshWhatsApp();
+    this.ensureSocketBound();
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.socketRetry);
+    if (this.socketRef) {
+      for (const [event, handler] of Object.entries(this.waHandlers)) {
+        this.socketRef.off(event, handler);
+      }
+    }
+    this.socketRef = null;
+    this.waHandlers = {};
+    this.socketBound = false;
   }
 
   fmtDate(iso: string): string {
@@ -202,6 +248,68 @@ export class SettingsComponent implements OnInit {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '—';
     return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  }
+
+  get waStatusText(): string {
+    const state = this.wa.status || 'disconnected';
+    const me = this.wa.me?.name || this.wa.me?.number;
+    if (state === 'connected') return `${STATUS_LABEL[state]}${me ? ` como ${me}` : ''}. A IA responde automaticamente.`;
+    return STATUS_LABEL[state] || state;
+  }
+
+  async connectWhatsApp(): Promise<void> {
+    this.waConnecting = true;
+    try {
+      const data = await this.api.post<any>('/api/whatsapp/connect');
+      this.wa = data.whatsapp || this.wa;
+      this.showToast('Conexão iniciada. Leia o QR Code com o celular da clínica.');
+    } catch (error: any) {
+      this.showToast(error.message, 'error');
+    } finally {
+      this.waConnecting = false;
+    }
+  }
+
+  async logoutWhatsApp(): Promise<void> {
+    if (!window.confirm('Desconectar o número do WhatsApp? Será preciso ler o QR Code de novo.')) return;
+    try {
+      const data = await this.api.post<any>('/api/whatsapp/logout');
+      this.wa = data.whatsapp || this.wa;
+      this.showToast('WhatsApp desconectado.');
+    } catch (error: any) {
+      this.showToast(error.message, 'error');
+    }
+  }
+
+  ensureSocketBound(): void {
+    if (this.socketBound) return;
+    const s = this.socket.instance;
+    if (!s) {
+      // O socket e criado pelo AppComponent ao abrir o painel; tenta de novo em seguida.
+      clearTimeout(this.socketRetry);
+      this.socketRetry = setTimeout(() => this.ensureSocketBound(), 300);
+      return;
+    }
+    this.socketBound = true;
+    this.socketRef = s;
+    this.waHandlers = {
+      'whatsapp:status': (status: any) => { this.wa = status || this.wa; },
+      'whatsapp:qr': ({ qr }: any) => { this.wa = { ...this.wa, status: 'qr', qr }; },
+      'connect': () => { this.refreshWhatsApp(); },
+      'disconnect': () => { this.wa = { ...this.wa, status: 'connecting', error: 'Reconectando ao servidor local…' }; },
+    };
+    for (const [event, handler] of Object.entries(this.waHandlers)) {
+      s.on(event, handler);
+    }
+  }
+
+  async refreshWhatsApp(): Promise<void> {
+    try {
+      const data = await this.api.get<any>('/api/whatsapp/status');
+      this.wa = data.whatsapp || this.wa;
+    } catch {
+      this.wa = { status: 'disabled', error: 'Não foi possível consultar o WhatsApp.' };
+    }
   }
 
   async save(): Promise<void> {
