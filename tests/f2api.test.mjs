@@ -79,16 +79,23 @@ test('API F2: status, conversas, pausa por conversa e chaves mascaradas', async 
   assert.equal(resumed.data.conversation.aiPaused, false);
 
   const settings = await request('PUT', '/api/settings', {
-    aiProvider: 'groq',
     groqApiKey: 'gsk_test_123456',
     geminiApiKey: 'AIza_test_123456',
-    aiPersona: 'Atenda com simpatia.',
+    attendantName: 'Ana',
+    aiPersona: 'ignorado',
+    clinicInfo: 'ignorado',
+    aiProvider: 'gemini',
   });
   assert.equal(settings.status, 200);
+  assert.equal(settings.data.settings.attendantName, 'Ana');
   assert.equal(settings.data.settings.groqApiKeySet, true);
   assert.equal(settings.data.settings.geminiApiKeySet, true);
   assert.notEqual(settings.data.settings.groqApiKey, 'gsk_test_123456');
   assert.equal(boot.store.getSettings().groqApiKey, 'gsk_test_123456');
+  assert.equal(boot.store.getSettings().attendantName, 'Ana');
+  assert.equal('aiPersona' in settings.data.settings, false, 'persona foi removida do sistema');
+  assert.equal('clinicInfo' in settings.data.settings, false, 'informacoes da clinica foram removidas');
+  assert.equal('aiProvider' in settings.data.settings, false, 'provedor fixo: Groq primeiro');
 
   const keep = await request('PUT', '/api/settings', { clinicName: 'Clinica F2' });
   assert.equal(keep.status, 200);

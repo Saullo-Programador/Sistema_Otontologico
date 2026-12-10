@@ -259,6 +259,30 @@ export function registerClinicRoutes(app, { store, scheduling, auth, followUp, r
     }
   });
 
+  /* ------------------------------ Anamnese ----------------------------- */
+
+  app.get('/api/patients/:id/anamnesis', guard, (req, res) => {
+    const patient = store.getById('patients', req.params.id);
+    if (!patient) return res.status(404).json({ error: 'Paciente nao encontrado.' });
+    const anamnesis = store.findOne('anamneses', (item) => item.patientId === patient.id);
+    res.json({ anamnesis });
+  });
+
+  app.put('/api/patients/:id/anamnesis', guard, (req, res, next) => {
+    try {
+      const patient = store.getById('patients', req.params.id);
+      if (!patient) return res.status(404).json({ error: 'Paciente nao encontrado.' });
+      const existing = store.findOne('anamneses', (item) => item.patientId === patient.id);
+      const body = { ...(req.body || {}), patientId: patient.id };
+      const anamnesis = existing
+        ? store.update('anamneses', existing.id, body)
+        : store.create('anamneses', body);
+      res.json({ ok: true, anamnesis });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   /* ---------------------------- Procedimentos -------------------------- */
 
   app.get('/api/procedures', guard, (req, res, next) => {

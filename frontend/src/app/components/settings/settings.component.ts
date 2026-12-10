@@ -82,15 +82,13 @@ const STATUS_LABEL: Record<string, string> = {
       entra como reserva automática. Sem chave configurada, a IA fica desligada e as mensagens vão para a fila.
     </p>
     <div class="form-row three">
-      <label class="field checkbox"><span><input name="aiEnabled" type="checkbox" [(ngModel)]="form.aiEnabled" /> Responder automaticamente pelo WhatsApp</span></label>
-      <label class="field"><span>Provedor principal</span>
-        <select name="aiProvider" [(ngModel)]="form.aiProvider">
-          <option value="groq">Groq</option>
-          <option value="gemini">Gemini</option>
-        </select>
+      <label class="field"><span>Nome da atendente</span>
+        <input name="attendantName" maxlength="80" placeholder="Ex: Ana" [(ngModel)]="form.attendantName" />
       </label>
+      <label class="field checkbox"><span><input name="aiEnabled" type="checkbox" [(ngModel)]="form.aiEnabled" /> Responder automaticamente pelo WhatsApp</span></label>
       <label class="field checkbox"><span><input name="replyGroups" type="checkbox" [(ngModel)]="form.replyGroups" /> Responder também em grupos</span></label>
     </div>
+    <p class="hint" style="margin-bottom:10px">O nome é usado pela IA para se apresentar ao paciente. Em branco, ela se apresenta como "recepcionista virtual".</p>
     <div class="form-row three">
       <label class="field"><span>Chave da Groq {{ s.groqApiKeySet ? '(salva)' : '' }}</span>
         <input name="groqApiKey" type="password" autocomplete="off" [placeholder]="s.groqApiKeySet ? 'Deixe vazio para manter a chave salva' : 'gsk_...'" [(ngModel)]="form.groqApiKey" />
@@ -98,6 +96,7 @@ const STATUS_LABEL: Record<string, string> = {
       <label class="field"><span>Modelo Groq</span><input name="groqModel" maxlength="80" [(ngModel)]="form.groqModel" /></label>
       <label class="field checkbox"><span><input name="clearGroq" type="checkbox" [(ngModel)]="form.clearGroq" /> Remover chave da Groq</span></label>
     </div>
+    <p class="hint" style="margin-bottom:10px">A Groq é sempre o provedor principal. Se ela falhar, o Gemini assume automaticamente como reserva.</p>
     <div class="form-row three">
       <label class="field"><span>Chave do Gemini {{ s.geminiApiKeySet ? '(salva)' : '' }}</span>
         <input name="geminiApiKey" type="password" autocomplete="off" [placeholder]="s.geminiApiKeySet ? 'Deixe vazio para manter a chave salva' : 'AIza...'" [(ngModel)]="form.geminiApiKey" />
@@ -105,15 +104,13 @@ const STATUS_LABEL: Record<string, string> = {
       <label class="field"><span>Modelo Gemini</span><input name="geminiModel" maxlength="80" [(ngModel)]="form.geminiModel" /></label>
       <label class="field checkbox"><span><input name="clearGemini" type="checkbox" [(ngModel)]="form.clearGemini" /> Remover chave do Gemini</span></label>
     </div>
-    <label class="field"><span>Persona / instruções extras da IA</span>
-      <textarea name="aiPersona" rows="3" maxlength="4000" [(ngModel)]="form.aiPersona"></textarea>
-    </label>
-    <label class="field"><span>Informações da clínica para a IA (endereço, convênios, formas de pagamento)</span>
-      <textarea name="clinicInfo" rows="3" maxlength="4000" [(ngModel)]="form.clinicInfo"></textarea>
-    </label>
     <label class="field"><span>Mensagem padrão ao transferir para humano</span>
       <textarea name="transferMessage" rows="2" maxlength="1000" [(ngModel)]="form.transferMessage"></textarea>
     </label>
+    <div class="form-actions">
+      <button type="button" class="btn primary" (click)="save()" [disabled]="saving">Salvar IA</button>
+      <span class="hint">{{ savedNote }}</span>
+    </div>
   </div>
 
   <div class="card">
@@ -214,7 +211,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
       theme: this.s.theme === 'light' ? 'light' : 'dark',
       sessionIdleMinutes: this.s.sessionIdleMinutes ?? 30,
       aiEnabled: this.s.aiEnabled !== false,
-      aiProvider: this.s.aiProvider === 'gemini' ? 'gemini' : 'groq',
+      attendantName: this.s.attendantName || '',
       replyGroups: !!this.s.replyGroups,
       groqApiKey: '',
       groqModel: this.s.groqModel || 'openai/gpt-oss-120b',
@@ -222,8 +219,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
       geminiApiKey: '',
       geminiModel: this.s.geminiModel || 'gemini-flash-lite-latest',
       clearGemini: false,
-      aiPersona: this.s.aiPersona || '',
-      clinicInfo: this.s.clinicInfo || '',
       transferMessage: this.s.transferMessage || '',
     };
     this.loadAudit();
@@ -329,11 +324,9 @@ export class SettingsComponent implements OnInit, OnDestroy {
         backupKeepDays: this.form.backupKeepDays,
         theme: this.form.theme,
         sessionIdleMinutes: this.form.sessionIdleMinutes,
-        aiProvider: this.form.aiProvider,
+        attendantName: this.form.attendantName,
         groqModel: this.form.groqModel,
         geminiModel: this.form.geminiModel,
-        aiPersona: this.form.aiPersona,
-        clinicInfo: this.form.clinicInfo,
         transferMessage: this.form.transferMessage,
         aiEnabled: this.form.aiEnabled,
         replyGroups: this.form.replyGroups,
@@ -425,7 +418,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
   async loadAudit(): Promise<void> {
     this.auditLoading = true;
     try {
-      const { entries } = await this.api.get<any>('/api/audit?limit=50');
+      const { entries } = await this.api.get<any>('/api/audit?limit=5');
       this.auditEntries = entries || [];
     } catch {
       this.auditEntries = [];

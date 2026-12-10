@@ -14,6 +14,7 @@ export const COLLECTIONS = [
   'conversations',
   'messages',
   'records',
+  'anamneses',
   'waitlist',
   'recalls',
   'auditLog',
@@ -25,6 +26,20 @@ export const APPOINTMENT_STATUS = ['agendado', 'confirmado', 'atendido', 'faltou
 export const APPOINTMENT_SOURCES = ['ia', 'painel'];
 export const WAITLIST_STATUS = ['aguardando', 'ofertado', 'aceito', 'recusado', 'expirado'];
 export const RECALL_STATUS = ['pendente', 'contatado', 'agendado', 'ignorado'];
+
+/** Condicoes de saude relevantes para a anamnese odontologica. */
+export const ANAMNESIS_CONDITIONS = [
+  'diabetes',
+  'hipertensao',
+  'cardiopatia',
+  'anticoagulante',
+  'gestante',
+  'epilepsia',
+  'fumante',
+  'hepatite',
+  'hiv',
+  'cancer',
+];
 
 export const TOOTH_NUMBERS = [
   '18', '17', '16', '15', '14', '13', '12', '11',
@@ -50,14 +65,12 @@ export const DEFAULT_SETTINGS = {
   },
   defaultDurationMin: 30,
   slotIntervalMin: 30,
-  aiPersona: '',
+  attendantName: '',
   aiEnabled: true,
-  aiProvider: 'groq',
   groqApiKey: '',
   groqModel: 'openai/gpt-oss-120b',
   geminiApiKey: '',
   geminiModel: 'gemini-flash-lite-latest',
-  clinicInfo: '',
   transferMessage: 'Ja chamei uma pessoa da equipe para continuar com voce. So um instante, por favor.',
   replyGroups: false,
   reminderHours: [24, 2],
@@ -80,6 +93,7 @@ export function defaultDb() {
     conversations: [],
     messages: [],
     records: [],
+    anamneses: [],
     odontogram: {},
     waitlist: [],
     recalls: [],
@@ -233,6 +247,23 @@ export function validateRecord(collection, input) {
           : [],
         attachments: Array.isArray(data.attachments) ? data.attachments.slice(0, 30) : [],
         supersedesId: optionalText(data.supersedesId, 60),
+      };
+    }
+    case 'anamneses': {
+      const conditions =
+        data.conditions && typeof data.conditions === 'object' && !Array.isArray(data.conditions)
+          ? data.conditions
+          : {};
+      const cleanConditions = {};
+      for (const key of ANAMNESIS_CONDITIONS) cleanConditions[key] = Boolean(conditions[key]);
+      return {
+        patientId: requireText(data.patientId, 'paciente', { max: 60 }),
+        allergies: optionalText(data.allergies, 2000),
+        medications: optionalText(data.medications, 2000),
+        conditions: cleanConditions,
+        surgeries: optionalText(data.surgeries, 2000),
+        familyHistory: optionalText(data.familyHistory, 2000),
+        observations: optionalText(data.observations, 4000),
       };
     }
     case 'waitlist':

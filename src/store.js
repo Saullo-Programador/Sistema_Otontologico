@@ -368,6 +368,7 @@ function singular(collection) {
     procedures: 'procedimento',
     conversations: 'conversa',
     messages: 'mensagem',
+    anamneses: 'anamnese',
     waitlist: 'espera',
     recalls: 'recall',
     backups: 'backup',
