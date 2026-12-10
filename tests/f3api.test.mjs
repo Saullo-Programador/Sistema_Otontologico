@@ -110,6 +110,35 @@ test('API F3: pacientes, procedimentos, agenda e disponibilidade', async (t) => 
   assert.equal(detail.data.recordsCount, 0);
   assert.deepEqual(detail.data.odontogram, {});
 
+  const emptyAnamnesis = await request('GET', `/api/patients/${patientId}/anamnesis`);
+  assert.equal(emptyAnamnesis.status, 200);
+  assert.equal(emptyAnamnesis.data.anamnesis, null);
+
+  const savedAnamnesis = await request('PUT', `/api/patients/${patientId}/anamnesis`, {
+    allergies: 'Penicilina',
+    medications: 'Losartana',
+    conditions: { hipertensao: true, diabetes: false },
+    surgeries: 'Apendicectomia',
+    familyHistory: 'Cardiopatia',
+    observations: 'Usa protese parcial.',
+  });
+  assert.equal(savedAnamnesis.status, 200);
+  assert.equal(savedAnamnesis.data.anamnesis.allergies, 'Penicilina');
+  assert.equal(savedAnamnesis.data.anamnesis.conditions.hipertensao, true);
+  assert.equal(savedAnamnesis.data.anamnesis.conditions.diabetes, false);
+
+  const updatedAnamnesis = await request('PUT', `/api/patients/${patientId}/anamnesis`, {
+    allergies: 'Penicilina e latex',
+    conditions: { hipertensao: true, anticoagulante: true },
+  });
+  assert.equal(updatedAnamnesis.status, 200);
+  assert.equal(updatedAnamnesis.data.anamnesis.allergies, 'Penicilina e latex');
+  assert.equal(updatedAnamnesis.data.anamnesis.conditions.anticoagulante, true);
+  assert.equal(boot.store.list('anamneses').length, 1, 'anamnese e unica por paciente');
+
+  const missingAnamnesis = await request('GET', '/api/patients/nao-existe/anamnesis');
+  assert.equal(missingAnamnesis.status, 404);
+
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   const nextDay = new Date(tomorrow);

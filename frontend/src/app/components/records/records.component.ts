@@ -29,6 +29,19 @@ const SURFACES = [
   { value: 'lingual', label: 'Lingual' },
 ];
 
+const ANAMNESIS_CONDITIONS = [
+  { key: 'diabetes', label: 'Diabetes' },
+  { key: 'hipertensao', label: 'Hipertensão' },
+  { key: 'cardiopatia', label: 'Cardiopatia' },
+  { key: 'anticoagulante', label: 'Usa anticoagulante' },
+  { key: 'gestante', label: 'Gestante' },
+  { key: 'epilepsia', label: 'Epilepsia' },
+  { key: 'fumante', label: 'Fumante' },
+  { key: 'hepatite', label: 'Hepatite' },
+  { key: 'hiv', label: 'HIV' },
+  { key: 'cancer', label: 'Câncer' },
+];
+
 const QUADRANTS = [
   { label: 'Superior direito', teeth: ['18', '17', '16', '15', '14', '13', '12', '11'] },
   { label: 'Superior esquerdo', teeth: ['21', '22', '23', '24', '25', '26', '27', '28'] },
@@ -38,6 +51,17 @@ const QUADRANTS = [
 
 function emptyRecordForm(): any {
   return { dentist: '', teethText: '', procedureIds: [], text: '' };
+}
+
+function emptyAnamnesis(): any {
+  return {
+    allergies: '',
+    medications: '',
+    surgeries: '',
+    familyHistory: '',
+    observations: '',
+    conditions: {},
+  };
 }
 
 @Component({
@@ -91,6 +115,63 @@ function emptyRecordForm(): any {
           </div>
           <button class="btn" type="button" (click)="clearSelection()">Trocar paciente</button>
         </div>
+      </div>
+
+      <div class="card section-gap">
+        <div class="toolbar">
+          <div>
+            <h2>Anamnese</h2>
+            <p class="hint">Histórico de saúde, alergias e condições relevantes para o atendimento.</p>
+          </div>
+          <button class="btn" type="button" (click)="loadAnamnesis()" [disabled]="anamnesisLoading">Atualizar</button>
+        </div>
+
+        <p class="empty" *ngIf="anamnesisLoading">Carregando anamnese...</p>
+        <form *ngIf="!anamnesisLoading" (ngSubmit)="saveAnamnesis()">
+          <div class="field">
+            <span>Condições de saúde</span>
+            <div class="check-list inline">
+              <label class="check-item" *ngFor="let c of anamnesisConditions">
+                <input type="checkbox" [checked]="hasCondition(c.key)" (change)="toggleCondition(c.key)" />
+                {{ c.label }}
+              </label>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label class="field">
+              <span>Alergias</span>
+              <input name="anamnesisAllergies" maxlength="2000" [(ngModel)]="anamnesis.allergies" placeholder="Medicamentos, látex, anestesia..." />
+            </label>
+            <label class="field">
+              <span>Medicamentos em uso</span>
+              <input name="anamnesisMedications" maxlength="2000" [(ngModel)]="anamnesis.medications" />
+            </label>
+          </div>
+
+          <div class="form-row">
+            <label class="field">
+              <span>Cirurgias / internações</span>
+              <input name="anamnesisSurgeries" maxlength="2000" [(ngModel)]="anamnesis.surgeries" />
+            </label>
+            <label class="field">
+              <span>Histórico familiar</span>
+              <input name="anamnesisFamily" maxlength="2000" [(ngModel)]="anamnesis.familyHistory" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Observações</span>
+            <textarea name="anamnesisObservations" rows="3" maxlength="4000" [(ngModel)]="anamnesis.observations"></textarea>
+          </label>
+
+          <div class="form-actions">
+            <button class="btn primary" type="submit" [disabled]="anamnesisSaving">
+              {{ anamnesisSaving ? 'Salvando...' : 'Salvar anamnese' }}
+            </button>
+            <span class="hint" *ngIf="anamnesisUpdatedAt">Atualizada em {{ fmt(anamnesisUpdatedAt) }}</span>
+          </div>
+        </form>
       </div>
 
       <div class="card section-gap">
@@ -278,6 +359,12 @@ export class RecordsComponent implements OnInit {
   recordSaving = false;
   recordForm: any = emptyRecordForm();
 
+  anamnesisConditions = ANAMNESIS_CONDITIONS;
+  anamnesis: any = emptyAnamnesis();
+  anamnesisLoading = false;
+  anamnesisSaving = false;
+  anamnesisUpdatedAt = '';
+
   constructor(private api: ApiService) {}
 
   ngOnInit(): void {
@@ -330,7 +417,7 @@ export class RecordsComponent implements OnInit {
     this.selected = patient;
     this.toothOpen = false;
     this.recordOpen = false;
-    await Promise.allSettled([this.loadOdontogram(), this.loadRecords()]);
+    await Promise.allSettled([this.loadAnamnesis(), this.loadOdontogram(), this.loadRecords()]);
   }
 
   clearSelection(): void {
@@ -340,6 +427,56 @@ export class RecordsComponent implements OnInit {
     this.records = [];
     this.toothOpen = false;
     this.recordOpen = false;
+    this.anamnesis = emptyAnamnesis();
+    this.anamnesisUpdatedAt = '';
+  }
+
+  async loadAnamnesis(): Promise<void> {
+    if (!this.selectedId) return;
+    this.anamnesisLoading = true;
+    try {
+      const data = await this.api.get<any>(`/api/patients/${this.selectedId}/anamnesis`);
+      this.anamnesis = { ...emptyAnamnesis(), ...(data.anamnesis || {}) };
+      this.anamnesis.conditions = { ...(data.anamnesis?.conditions || {}) };
+      this.anamnesisUpdatedAt = data.anamnesis?.updatedAt || '';
+    } catch (error: any) {
+      this.anamnesis = emptyAnamnesis();
+      this.anamnesisUpdatedAt = '';
+      this.showToast(error.message, 'error');
+    } finally {
+      this.anamnesisLoading = false;
+    }
+  }
+
+  hasCondition(key: string): boolean {
+    return Boolean(this.anamnesis.conditions?.[key]);
+  }
+
+  toggleCondition(key: string): void {
+    this.anamnesis.conditions = { ...(this.anamnesis.conditions || {}), [key]: !this.hasCondition(key) };
+  }
+
+  async saveAnamnesis(): Promise<void> {
+    if (!this.selectedId) return;
+    this.anamnesisSaving = true;
+    try {
+      const data = await this.api.put<any>(`/api/patients/${this.selectedId}/anamnesis`, {
+        allergies: this.anamnesis.allergies,
+        medications: this.anamnesis.medications,
+        surgeries: this.anamnesis.surgeries,
+        familyHistory: this.anamnesis.familyHistory,
+        observations: this.anamnesis.observations,
+        conditions: this.anamnesis.conditions,
+      });
+      this.anamnesis = { ...emptyAnamnesis(), ...(data.anamnesis || {}) };
+      this.anamnesis.conditions = { ...(data.anamnesis?.conditions || {}) };
+      this.anamnesisUpdatedAt = data.anamnesis?.updatedAt || '';
+      this.showToast('Anamnese salva.');
+    } catch (error: any) {
+      this.showToast(error.message, 'error');
+    } finally {
+      this.anamnesisSaving = false;
+    }
   }
 
   async loadOdontogram(): Promise<void> {

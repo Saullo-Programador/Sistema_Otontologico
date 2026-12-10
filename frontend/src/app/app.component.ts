@@ -3,7 +3,7 @@ import { Component, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from './services/api.service';
 import { SocketService } from './services/socket.service';
-import { AppStateService, ViewName } from './services/app-state.service';
+import { AppStateService, DEFAULT_VIEW_BY_MODE, PanelMode, ViewName } from './services/app-state.service';
 import { AtendimentoComponent } from './components/atendimento/atendimento.component';
 import { SettingsComponent } from './components/settings/settings.component';
 import { PlaceholderComponent } from './components/placeholder/placeholder.component';
@@ -33,7 +33,7 @@ import { ReportsComponent } from './components/reports/reports.component';
     <form class="gate-card" (ngSubmit)="submitGate()" autocomplete="off">
       <div class="gate-brand">
         <span class="brand-mark" aria-hidden="true">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M12 3c3 0 4 2 6 2s3-1 3 2c0 5-2 14-5 14-2 0-2-4-4-4s-2 4-4 4C5 21 3 12 3 7c0-3 1-2 3-2s3-2 6-2Z"/></svg>
+          <svg class="icon" color="#fff" viewBox="0 0 24 24"><path d="M12 3c3 0 4 2 6 2s3-1 3 2c0 5-2 14-5 14-2 0-2-4-4-4s-2 4-4 4C5 21 3 12 3 7c0-3 1-2 3-2s3-2 6-2Z"/></svg>
         </span>
         <div>
           <strong>Sistema Odontológico</strong>
@@ -66,8 +66,13 @@ import { ReportsComponent } from './components/reports/reports.component';
         </div>
       </div>
 
+      <div class="mode-switch" role="group" aria-label="Perfil de acesso">
+        <button type="button" [class.active]="state.mode==='recepcao'" (click)="setMode('recepcao')">Recepção</button>
+        <button type="button" [class.active]="state.mode==='dentista'" (click)="setMode('dentista')">Dentista</button>
+      </div>
+
       <nav class="nav" aria-label="Menu principal">
-        <button class="nav-item" [class.active]="state.view==='atendimento'" (click)="navigate('atendimento')">
+        <button class="nav-item" *ngIf="state.canView('atendimento')" [class.active]="state.view==='atendimento'" (click)="navigate('atendimento')">
           <svg class="icon" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.7 8.7 0 0 1-3.9-.9L3 21l1.9-5.1A8.4 8.4 0 0 1 3.6 11.5a8.4 8.4 0 0 1 8.4-8.4 8.4 8.4 0 0 1 9 8.4Z"/></svg>
           Atendimento
         </button>
@@ -79,15 +84,15 @@ import { ReportsComponent } from './components/reports/reports.component';
           <svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/></svg>
           Pacientes
         </button>
-        <button class="nav-item" [class.active]="state.view==='prontuario'" (click)="navigate('prontuario')">
+        <button class="nav-item" *ngIf="state.canView('prontuario')" [class.active]="state.view==='prontuario'" (click)="navigate('prontuario')">
           <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>
           Prontuário
         </button>
-        <button class="nav-item" [class.active]="state.view==='followup'" (click)="navigate('followup')">
+        <button class="nav-item" *ngIf="state.canView('followup')" [class.active]="state.view==='followup'" (click)="navigate('followup')">
           <svg class="icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
           Lembretes
         </button>
-        <button class="nav-item" [class.active]="state.view==='relatorios'" (click)="navigate('relatorios')">
+        <button class="nav-item" *ngIf="state.canView('relatorios')" [class.active]="state.view==='relatorios'" (click)="navigate('relatorios')">
           <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 4-6"/></svg>
           Relatórios
         </button>
@@ -174,7 +179,7 @@ export class AppComponent implements OnInit {
     };
 
     const view = location.hash.replace('#', '') as ViewName;
-    if (['atendimento', 'agenda', 'pacientes', 'prontuario', 'followup', 'relatorios', 'configuracoes'].includes(view)) {
+    if (['atendimento', 'agenda', 'pacientes', 'prontuario', 'followup', 'relatorios', 'configuracoes'].includes(view) && this.state.canView(view)) {
       this.state.view = view;
     }
 
@@ -208,6 +213,15 @@ export class AppComponent implements OnInit {
     location.hash = view;
     this.loadState().catch(() => {});
     this.resetIdle();
+  }
+
+  setMode(mode: PanelMode): void {
+    this.state.setMode(mode);
+    if (!this.state.canView(this.state.view)) {
+      this.navigate(DEFAULT_VIEW_BY_MODE[this.state.mode]);
+      return;
+    }
+    this.loadState().catch(() => {});
   }
 
   toggleTheme(): void {
@@ -272,6 +286,10 @@ export class AppComponent implements OnInit {
   async openPanel(): Promise<void> {
     this.state.locked = false;
     await this.loadState();
+    if (!this.state.canView(this.state.view)) {
+      this.state.view = DEFAULT_VIEW_BY_MODE[this.state.mode];
+      location.hash = this.state.view;
+    }
     this.connectSocket();
     this.resetIdle();
   }

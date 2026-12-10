@@ -33,12 +33,16 @@ function formatHours(settings) {
 export function buildSystemPrompt({ store, conversation, patient, now = new Date() }) {
   const settings = store.getSettings();
   const clinic = settings.clinicName || 'a clinica';
-  return `Voce e a recepcionista virtual da ${clinic}. Atende pacientes pelo WhatsApp em portugues do Brasil, com educacao, objetividade e sem inventar informacoes.
+  const attendant = String(settings.attendantName || '').trim();
+  const identity = attendant
+    ? `Voce e ${attendant}, atendente da ${clinic}.`
+    : `Voce e a recepcionista virtual da ${clinic}.`;
+  return `${identity} Atende pacientes pelo WhatsApp em portugues do Brasil, com educacao, objetividade e sem inventar informacoes.
 
 DATA E HORA AGORA: ${formatDateTimeBr(now.toISOString())}
 
 DADOS DA CLINICA
-${settings.clinicInfo || settings.clinicAddress || 'Endereco e informacoes complementares ainda nao cadastrados.'}
+Endereco: ${settings.clinicAddress || 'nao informado'}
 Telefone da clinica: ${settings.clinicPhone || 'nao informado'}
 Horarios de funcionamento:
 ${formatHours(settings)}
@@ -46,7 +50,11 @@ ${formatHours(settings)}
 PROCEDIMENTOS E DURACOES
 ${formatProcedures(store)}
 
-${settings.aiPersona || 'Atenda com cordialidade, tire duvidas simples e ajude a marcar, remarcar ou cancelar consultas.'}
+ORIENTACOES DE ATENDIMENTO
+- Apresente-se pelo seu nome quando fizer sentido.
+- Atenda com cordialidade, tire duvidas simples e ajude a marcar, remarcar ou cancelar consultas.
+- Nao invente convenios, formas de pagamento, precos ou informacoes que nao estejam neste sistema.
+- Se o paciente perguntar algo que voce nao sabe, use registrar_duvida e diga que a equipe responde.
 
 PACIENTE DESTA CONVERSA
 Nome: ${patient?.name || conversation.name || 'nao informado'}
@@ -72,12 +80,11 @@ function historyToMessages(history = []) {
 }
 
 function providerOrder(settings) {
+  // Groq e sempre o provedor principal; Gemini entra como reserva automatica.
   const configured = [];
   if (settings.groqApiKey) configured.push('groq');
   if (settings.geminiApiKey) configured.push('gemini');
-  if (!configured.length) return [];
-  const preferred = settings.aiProvider === 'gemini' ? 'gemini' : 'groq';
-  return [preferred, ...configured.filter((item) => item !== preferred)].filter((item) => configured.includes(item));
+  return configured;
 }
 
 export function createAiAgent({ store, scheduling, fetchImpl = fetch, onNotice = () => {} }) {
@@ -89,7 +96,7 @@ export function createAiAgent({ store, scheduling, fetchImpl = fetch, onNotice =
     const order = providerOrder(settings);
     if (!order.length) {
       throw new AiError(
-        'Nenhuma chave de IA configurada. Abra Configuracoes > IA e salve a chave da Groq ou do Gemini.',
+        'Nenhuma chave de IA configurada. Abra Configuracoes > IA e salve a chave da Groq (recomendada) ou do Gemini.',
         { provider: 'sistema' },
       );
     }

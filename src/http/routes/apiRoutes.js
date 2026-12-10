@@ -10,14 +10,12 @@ const SETTINGS_KEYS = [
   'openingHours',
   'defaultDurationMin',
   'slotIntervalMin',
-  'aiPersona',
+  'attendantName',
   'aiEnabled',
-  'aiProvider',
   'groqApiKey',
   'groqModel',
   'geminiApiKey',
   'geminiModel',
-  'clinicInfo',
   'transferMessage',
   'replyGroups',
   'reminderHours',
@@ -52,7 +50,6 @@ function cleanSettings(input = {}) {
     if (!patch.reminderHours.length) patch.reminderHours = [24, 2];
   }
   if ('theme' in patch && !['dark', 'light'].includes(patch.theme)) patch.theme = 'dark';
-  if ('aiProvider' in patch && !['groq', 'gemini'].includes(patch.aiProvider)) patch.aiProvider = 'groq';
   if ('aiEnabled' in patch) patch.aiEnabled = Boolean(patch.aiEnabled);
   if ('replyGroups' in patch) patch.replyGroups = Boolean(patch.replyGroups);
   for (const key of ['groqApiKey', 'geminiApiKey']) {
@@ -65,9 +62,8 @@ function cleanSettings(input = {}) {
   }
   if ('groqModel' in patch) patch.groqModel = String(patch.groqModel || '').trim().slice(0, 80) || 'openai/gpt-oss-120b';
   if ('geminiModel' in patch) patch.geminiModel = String(patch.geminiModel || '').trim().slice(0, 80) || 'gemini-flash-lite-latest';
-  if ('clinicInfo' in patch) patch.clinicInfo = String(patch.clinicInfo || '').slice(0, 4000);
+  if ('attendantName' in patch) patch.attendantName = String(patch.attendantName || '').trim().slice(0, 80);
   if ('transferMessage' in patch) patch.transferMessage = String(patch.transferMessage || '').slice(0, 1000);
-  if ('aiPersona' in patch) patch.aiPersona = String(patch.aiPersona || '').slice(0, 4000);
   if ('openingHours' in patch) {
     const hours = patch.openingHours && typeof patch.openingHours === 'object' ? patch.openingHours : {};
     const clean = {};
